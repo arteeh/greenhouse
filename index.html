@@ -5,16 +5,11 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-	<!-- favicon stuff -->
-	<link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png">
-	<link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png">
-	<link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png">
-	<link rel="manifest" href="favicons/site.webmanifest">
-	<link rel="mask-icon" href="favicons/safari-pinned-tab.svg" color="#5bbad5">
-	<link rel="shortcut icon" href="favicons/favicon.ico">
-	<meta name="msapplication-TileColor" content="#ef245f">
-	<meta name="msapplication-config" content="favicons/browserconfig.xml">
-	<meta name="theme-color" content="#ffffff">
+	<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicons/favicon.ico">
+	<link rel="icon" type="image/svg+xml" sizes="any" href="/favicons/island.svg">
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicons/island-180.png">
+	<link rel="manifest" href="/favicons/site.webmanifest">
+	<meta name="theme-color" content="#101c29">
 
 	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
 	<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.0/dist/aframe-extras.min.js"></script>
@@ -30,8 +25,8 @@
 		<a-assets>
 			<a-asset-item id="earth"
 						  src="assets/Earth.gltf"></a-asset-item>
-			<a-asset-item id="earthnavmesh"
-						  src="assets/EarthNavmesh.gltf"></a-asset-item>
+			<a-asset-item id="walkable"
+						  src="assets/Walkable.glb"></a-asset-item>
 			<a-asset-item id="ccollideonly"
 						  src="assets/CCollideOnly.gltf"></a-asset-item>
 			<a-asset-item id="cpebbles"
@@ -62,13 +57,7 @@
 
 		<a-sky src="#sky"></a-sky>
 		
-		<a-entity id="earthnavmesh"
-				  gltf-model="#earthnavmesh"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"
-				  material="opacity: 0.0;"
-				  nav-mesh></a-entity>
+		<a-entity gltf-model="#walkable" visible="false" nav-mesh></a-entity>
 		<a-entity id="earth"
 				  gltf-model="#earth"
 				  position="0 0 0"
