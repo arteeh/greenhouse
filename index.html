@@ -2,6 +2,8 @@
 <html lang="en">
 
 <head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 	<!-- favicon stuff -->
 	<link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png">
@@ -14,9 +16,11 @@
 	<meta name="msapplication-config" content="favicons/browserconfig.xml">
 	<meta name="theme-color" content="#ffffff">
 
-	<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-	<script src="https://aframe.io/releases/1.6.0/aframe.js"></script>
-	<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
+	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.0/dist/aframe-extras.min.js"></script>
+	<script src="js/texture-fix.js"></script>
+	<script src="js/controls.js"></script>
+	<link rel="stylesheet" href="style.css">
 	
 </head>
 
@@ -57,46 +61,6 @@
 		</a-assets>
 
 		<a-sky src="#sky"></a-sky>
-		<a-plane id="respawnfloor"
-				 trigger-enter
-				 color="pink"
-				 position="1 -3 0"
-				 rotation="-90 0 0"
-				 width="50"
-				 height="50"
-				 material="opacity: 0.0; side: double;"></a-plane>
-		<a-plane id="invwallwest"
-				 trigger-enter
-				 color="green"
-				 position="11 2 0"
-				 rotation="0 90 0"
-				 width="24"
-				 height="6"
-				 material="opacity: 0.0; side: double;"></a-plane>
-		<a-plane id="invwallnorth"
-				 trigger-enter
-				 color="blue"
-				 position="1 2 12"
-				 rotation="0 0 0"
-				 width="20"
-				 height="6"
-				 material="opacity: 0.0; side: double;"></a-plane>
-		<a-plane id="invwallsouth"
-				 trigger-enter
-				 color="yellow"
-				 position="1 2 -12"
-				 rotation="0 0 0"
-				 width="20"
-				 height="6"
-				 material="opacity: 0.0; side: double;"></a-plane>
-		<a-plane id="invwalleast"
-				 trigger-enter
-				 color="pink"
-				 position="-9 2 0"
-				 rotation="0 90 0"
-				 width="24"
-				 height="6"
-				 material="opacity: 0.0; side: double;"></a-plane>
 		
 		<a-entity id="earthnavmesh"
 				  gltf-model="#earthnavmesh"
@@ -174,32 +138,21 @@
 				  rotation="0 0 0"
 				  scale="1 1 1"></a-entity>
 
-		<script>
-			AFRAME.registerComponent('trigger-enter', {
-				init: function () {
-					this.el.addEventListener('trigger-enter', () => {
-						if (this.el.object3D.userData.isLocalPlayer) {
-							// If player falls below the island, teleport back to spawn
-							if (this.el.id == "respawnfloor") {
-								MovePlayer(9, 0.25, 4);
-							}
-						}
-					});
-				}
-			});
-		</script>
-
 		<!-- controls -->
 		<a-entity id="rig"
-				  movement-controls="constrainToNavMesh: true"
-				  kinematic-body
+				  movement-controls="controls: keyboard, stick; speed: 0.192; constrainToNavMesh: true"
+				  snap-turn
 				  position="9 0.25 4">
 			<a-entity camera
 					  position="0 1.6 0"
-					  look-controls="pointerLockEnabled: true"></a-entity>
+					  look-controls="pointerLockEnabled: true; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
+			<a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #ffcfa8"></a-entity>
+			<a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #ffcfa8"></a-entity>
 		</a-entity>
 
 	</a-scene>
+
+	<div id="joy" aria-hidden="true"><div id="knob"></div></div>
 </body>
 
 </html>
