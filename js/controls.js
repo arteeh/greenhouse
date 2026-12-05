@@ -30,6 +30,32 @@ AFRAME.registerComponent("stick-controls", {
   },
 });
 
+// Vary the starting point on the arrival path, not inside the greenhouse or off the island.
+AFRAME.registerComponent("visitor-spawn", {
+  init() {
+    const floor = this.el.sceneEl.querySelector("[nav-mesh]");
+    const choose = () => {
+      const mesh = floor.getObject3D("mesh");
+      if (!mesh) return;
+      mesh.updateWorldMatrix(true, true);
+      const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+      for (let i = 0; i < 16; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 1.65 * Math.sqrt(Math.random());
+        ray.ray.origin.set(8.6 + radius * Math.cos(angle), 2, 4 + radius * Math.sin(angle));
+        const [ground] = ray.intersectObject(mesh, true);
+        // Reject gaps around props and the steep part of the rim.
+        if (!ground || ground.point.y < -.22) continue;
+        this.el.object3D.position.copy(ground.point);
+        this.el.components["movement-controls"]?.updateNavLocation();
+        break;
+      }
+    };
+    if (floor.getObject3D("mesh")) choose();
+    else floor.addEventListener("model-loaded", choose, {once: true});
+  }
+});
+
 // Right thumbstick: turn 30° at a time, around your head so you don't slide sideways.
 AFRAME.registerComponent("snap-turn", {
   init() {
