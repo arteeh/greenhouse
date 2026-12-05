@@ -127,6 +127,9 @@
     scene.setAttribute('networked-scene', {serverURL: url.origin, room, adapter: 'socketio', audio: false, video: false});
   }
 
+  // Counts a walk through a portal on the relay; nothing else is sent.
+  window.visitorPortal = id => window.NAF?.connection?.adapter?.socket?.emit('portal', id);
+
   window.addEventListener('DOMContentLoaded', () => {
     const scene = document.querySelector('a-scene');
     const connect = () => start(scene).catch(error => console.warn('Visitor presence could not start.', error));
