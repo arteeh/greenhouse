@@ -109,6 +109,8 @@
     await load('https://cdn.jsdelivr.net/npm/networked-aframe@0.14.3/dist/networked-aframe.min.js',
       'vjyzizGdx9JQNFZt+LsRQDFowACHsSSO4oI8S3d7bXMDHfQrOl8W/HHfX/utpsey');
 
+    await load('https://cdn.jsdelivr.net/npm/open-easyrtc@2.1.8/api/easyrtc.js',
+      'E74Jf8LerNEYjORZIYeYt2sRp2ImuagDd7Uqri7HPoHq3k5DQxM+QCxZrWhrlni6');
     registerRobot();
     const robot = document.createElement('template');
     robot.id = template.slice(1);
@@ -124,11 +126,30 @@
       pose.setAttribute('networked', {template, attachTemplateToLocal: false});
       scene.append(pose);
     }, {once: true});
-    scene.setAttribute('networked-scene', {serverURL: url.origin, room, adapter: 'socketio', audio: false, video: false});
+    const receive = NAF.connection.receivedData.bind(NAF.connection);
+    NAF.connection.receivedData = (from, type, packet, source) => {
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(from) || from === NAF.clientId) return;
+      const d = type === 'u' ? packet : type === 'um' && packet?.d?.length === 1 ? packet.d[0] : null;
+      if (d?.template !== template || d.owner !== from) return;
+      const parts = {};
+      for (const [i, limit] of [[0, 32], [1, 361]]) {
+        const v = d.components?.[i];
+        if (v && [v.x,v.y,v.z].every(n => Number.isFinite(n) && Math.abs(n) <= limit))
+          parts[i] = {x:v.x, y:v.y, z:v.z};
+      }
+      const color = d.components?.[2];
+      if (Number.isInteger(color) && color >= 0 && color < colors.length) parts[2] = color;
+      const full = d.isFirstSync === true;
+      if (full && (!parts[0] || !parts[1] || parts[2] === undefined)) return;
+      if (full) Object.assign(parts, {position:parts[0], rotation:parts[1]});
+      receive(from, 'u', {networkId:'visitor-'+from, creator:from, owner:from, lastOwnerTime:0,
+        template, persistent:false, parent:null, components:parts, isFirstSync:full}, source);
+    };
+    scene.setAttribute('networked-scene', {serverURL: url.origin, room, app: room, adapter: 'easyrtc', audio: false, video: false});
   }
 
   // Counts a walk through a portal on the relay; nothing else is sent.
-  window.visitorPortal = id => window.NAF?.connection?.adapter?.socket?.emit('portal', id);
+  window.visitorPortal = id => window.easyrtc?.webSocket?.emit('portal', id);
 
   window.addEventListener('DOMContentLoaded', () => {
     const scene = document.querySelector('a-scene');
