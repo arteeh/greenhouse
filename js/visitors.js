@@ -111,6 +111,7 @@
 
     await load('https://cdn.jsdelivr.net/npm/open-easyrtc@2.1.8/api/easyrtc.js',
       'E74Jf8LerNEYjORZIYeYt2sRp2ImuagDd7Uqri7HPoHq3k5DQxM+QCxZrWhrlni6');
+    easyrtc.setUseFreshIceEachPeerConnection(true);
     registerRobot();
     const robot = document.createElement('template');
     robot.id = template.slice(1);
