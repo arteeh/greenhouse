@@ -3,6 +3,7 @@
 
 <head>
 	<meta charset="utf-8">
+	<title>Greenhouse</title>
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 	<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicons/favicon.ico">
@@ -12,17 +13,19 @@
 	<meta name="theme-color" content="#101c29">
 
 	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-	<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.0/dist/aframe-extras.min.js"></script>
+	<script src="js/aw/controls.js?v=c688e90"></script>
+	<script src="js/aw/avatar.js?v=c688e90"></script>
+	<script src="js/aw/menu.js?v=c688e90"></script>
+	<script src="js/aw/portals.js?v=c688e90"></script>
 	<script src="js/texture-fix.js"></script>
-	<script src="js/controls.js?v=2"></script>
+	<script src="js/island.js?v=1"></script>
 	<link rel="stylesheet" href="style.css">
-	
 	<meta name="presence-server" content="https://multiplayer.arteeh.com">
 	<script src="js/visitors.js?v=4" data-room="greenhouse"></script>
 </head>
 
 <body>
-	<a-scene>
+	<a-scene aw-menu aw-portals>
 
 		<a-assets>
 			<a-asset-item id="earth"
@@ -59,7 +62,7 @@
 
 		<a-sky src="#sky"></a-sky>
 		
-		<a-entity gltf-model="#walkable" visible="false" nav-mesh></a-entity>
+		<a-entity gltf-model="#walkable" visible="false" data-floor></a-entity>
 		<a-entity id="earth"
 				  gltf-model="#earth"
 				  position="0 0 0"
@@ -130,16 +133,10 @@
 				  scale="1 1 1"></a-entity>
 
 		<!-- controls -->
-		<a-entity id="rig"
-				  movement-controls="controls: keyboard, stick; speed: 0.192; constrainToNavMesh: true"
-				  visitor-spawn
-				  snap-turn
-				  position="9 0.25 4">
-			<a-entity camera
-					  position="0 1.6 0"
-					  look-controls="pointerLockEnabled: true; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
-			<a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #ffcfa8"></a-entity>
-			<a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #ffcfa8"></a-entity>
+		<a-entity id="rig" position="9 0.25 4" aw-controls aw-avatar>
+			<a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
+			<a-entity id="left" laser-controls="hand: left" raycaster="objects: .aw-hit"></a-entity>
+			<a-entity id="right" laser-controls="hand: right" raycaster="objects: .aw-hit"></a-entity>
 		</a-entity>
 
 	</a-scene>
