@@ -4,8 +4,7 @@
 ### Visiting together
 
 Open **M** or **left Y**. Personal settings can come from the optional extension or picker.
-Audio and model sharing start off. In **People**, enable listening or enable the microphone
-and hold V / left X to talk. Mute or block individual visitors there. In **Avatars**,
+Jump with **Space** or **right A**. In **People**, **Hear others** starts on. The microphone stays off until you choose On or Push-to-talk (hold V / left X). Mute or block individual visitors there. In **Avatars**,
 offer a public URL or a stripped nearby copy. Recipients choose whether to load it and can
 copy the file. Only share models you have the right to redistribute.
 
