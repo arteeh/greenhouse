@@ -1,0 +1,69 @@
+{
+  "directoryVersion": "1.0",
+  "name": "Community Atlas (Independent Example)",
+  "description": "Explore the island and its neighboring sites.",
+  "curator": "Community Maintainers Example",
+  "homepage": "https://greenhouse.arteeh.com/",
+  "updatedAt": "2026-12-13T00:00:00Z",
+  "sites": [
+    {
+      "manifestVersion": "1.0",
+      "name": "Greenhouse",
+      "description": "Quiet floating greenhouse with shared presence and walkable terrain.",
+      "url": "https://greenhouse.arteeh.com/",
+      "manifestUrl": "https://greenhouse.arteeh.com/world.json",
+      "author": "arteeh",
+      "icon": "https://greenhouse.arteeh.com/favicons/island-192.png",
+      "capabilities": [
+        "vr",
+        "desktop",
+        "mobile",
+        "controls",
+        "avatar",
+        "menu",
+        "portals",
+        "presence"
+      ],
+      "compatibility": {
+        "menu": "1.0",
+        "avatar": "1.0",
+        "portals": "1.0",
+        "controls": "1.0"
+      },
+      "tags": [
+        "greenhouse",
+        "garden",
+        "social"
+      ]
+    },
+    {
+      "manifestVersion": "1.0",
+      "name": "Hub",
+      "description": "Orbital platform with rim portals and local personal portals.",
+      "url": "https://arteeh.com/",
+      "manifestUrl": "https://arteeh.com/world.json",
+      "author": "arteeh",
+      "icon": "https://arteeh.com/favicons/icon-192.png",
+      "capabilities": [
+        "vr",
+        "desktop",
+        "mobile",
+        "controls",
+        "avatar",
+        "menu",
+        "portals",
+        "presence"
+      ],
+      "compatibility": {
+        "menu": "1.0",
+        "avatar": "1.0",
+        "portals": "1.0",
+        "controls": "1.0"
+      },
+      "tags": [
+        "hub",
+        "orbit"
+      ]
+    }
+  ]
+}
