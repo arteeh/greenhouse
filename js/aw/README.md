@@ -1,1 +1,1 @@
-Vendored unmodified from https://github.com/arteeh/a-worlds/tree/a89e8ad/libraries. Update the version strings in index.html when replacing.
+Vendored unmodified from https://github.com/arteeh/a-worlds/tree/685abbd/libraries. Update the version strings in index.html when replacing.

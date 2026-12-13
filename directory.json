@@ -22,7 +22,12 @@
         "avatar",
         "menu",
         "portals",
-        "presence"
+        "presence",
+        "voice",
+        "shared-portals",
+        "avatar-sharing",
+        "identity",
+        "friends"
       ],
       "compatibility": {
         "menu": "1.0",
@@ -52,7 +57,12 @@
         "avatar",
         "menu",
         "portals",
-        "presence"
+        "presence",
+        "voice",
+        "shared-portals",
+        "avatar-sharing",
+        "identity",
+        "friends"
       ],
       "compatibility": {
         "menu": "1.0",

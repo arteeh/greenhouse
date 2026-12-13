@@ -16,7 +16,9 @@
     "presence",
     "voice",
     "shared-portals",
-    "avatar-sharing"
+    "avatar-sharing",
+    "identity",
+    "friends"
   ],
   "compatibility": {
     "menu": "1.0",
