@@ -14,22 +14,25 @@
 	<meta name="theme-color" content="#101c29">
 
 	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-	<script src="js/aw/controls.js?v=c688e90"></script>
-	<script src="js/aw/avatar.js?v=c688e90"></script>
-	<script src="js/aw/menu.js?v=c688e90"></script>
-	<script src="js/aw/portals.js?v=c688e90"></script>
-	<script src="js/aw/client.js?v=70bd29b"></script>
-	<script src="js/aw/handoff.js?v=70bd29b"></script>
-	<script src="js/aw/personal.js?v=70bd29b" data-picker="https://arteeh.com/picker/"></script>
+	<script src="js/aw/controls.js?v=a89e8ad"></script>
+	<script src="js/aw/avatar.js?v=a89e8ad"></script>
+	<script src="js/aw/menu.js?v=a89e8ad"></script>
+	<script src="js/aw/portals.js?v=a89e8ad"></script>
+	<script src="js/aw/client.js?v=a89e8ad"></script>
+	<script src="js/aw/handoff.js?v=a89e8ad"></script>
+	<script src="js/aw/personal.js?v=a89e8ad" data-picker="https://arteeh.com/picker/"></script>
 	<script src="js/texture-fix.js"></script>
 	<script src="js/island.js?v=1"></script>
 	<link rel="stylesheet" href="style.css">
 	<meta name="presence-server" content="https://multiplayer.arteeh.com">
-	<script src="js/visitors.js?v=4" data-room="greenhouse"></script>
+	<script src="js/aw/presence.js?v=a89e8ad" data-room="greenhouse"></script>
+	<script src="js/aw/sharing.js?v=a89e8ad"></script>
+	<script src="js/aw/shared-portals.js?v=a89e8ad"></script>
+	<script src="js/aw/voice.js?v=a89e8ad"></script>
 </head>
 
 <body>
-	<a-scene aw-menu aw-portals>
+	<a-scene aw-menu aw-portals aw-shared-portals aw-voice aw-sharing>
 
 		<a-assets>
 			<a-asset-item id="earth"
@@ -137,7 +140,7 @@
 				  scale="1 1 1"></a-entity>
 
 		<!-- controls -->
-		<a-entity id="rig" position="9 0.25 4" aw-controls aw-avatar>
+		<a-entity id="rig" aw-person position="9 0.25 4" aw-controls aw-avatar>
 			<a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
 			<a-entity id="left" laser-controls="hand: left" raycaster="objects: .aw-hit"></a-entity>
 			<a-entity id="right" laser-controls="hand: right" raycaster="objects: .aw-hit"></a-entity>

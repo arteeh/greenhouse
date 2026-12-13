@@ -1,12 +1,14 @@
 # greenhouse
 [Visitor presence setup and shared client](https://github.com/arteeh/hub/tree/master/presence)
 
-### Personal portals
+### Visiting together
 
-Open **Menu** (M on desktop, Y on the left VR controller), add an HTTPS URL under
-**Saved sites**, and choose **Place portal**. Saved sites stay in this browser
-on this origin. Portals are private and temporary; existing multiplayer presence
-still shares the guest robot, not saved links or personal portals.
+Open **M** or **left Y**. Personal settings can come from the optional extension or picker.
+Audio and model sharing start off. In **People**, enable listening or enable the microphone
+and hold V / left X to talk. Mute or block individual visitors there. In **Avatars**,
+offer a public URL or a stripped nearby copy. Recipients choose whether to load it and can
+copy the file. Only share models you have the right to redistribute.
 
-Shared controls, local avatar, menu and personal portals come from
-[A-Worlds](https://github.com/arteeh/a-worlds/tree/master/libraries), pinned in `js/aw/`.
+Save an HTTPS destination and place a portal. It stays private unless you first select
+**Portals → Anyone here** for the next placement. Each visitor confirms their own travel.
+See [A-Worlds](https://github.com/arteeh/a-worlds/tree/master/libraries) for library sources.

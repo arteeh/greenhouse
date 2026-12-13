@@ -13,7 +13,10 @@
     "avatar",
     "menu",
     "portals",
-    "presence"
+    "presence",
+    "voice",
+    "shared-portals",
+    "avatar-sharing"
   ],
   "compatibility": {
     "menu": "1.0",
