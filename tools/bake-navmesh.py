@@ -63,6 +63,8 @@ def blockers(assets):
         elif name.startswith('Tree'):
             # Ignore branches and leaves above the trunk.
             yield name,union_all([section(tris,y) for y in [.18,.45]]).buffer(.25,quad_segs=2)
+        elif name == 'Rock01':
+            continue
         elif name.startswith(('Table','Rock','Plant')) or name in ('Closet','Pool','Ladder'):
             # These props have solid footprints; keep their upper surfaces off the navmesh.
             yield name,projection(tris[tris[:,:,1].min(axis=1)<1.35]).buffer(.25,quad_segs=2)
