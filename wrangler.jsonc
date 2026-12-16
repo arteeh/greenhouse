@@ -1,0 +1,9 @@
+{
+  "name": "greenhouse",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "assets": { "directory": "." },
+  "routes": [
+    { "pattern": "greenhouse.a-worlds.org", "custom_domain": true }
+  ]
+}

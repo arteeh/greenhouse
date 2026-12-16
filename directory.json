@@ -3,17 +3,17 @@
   "name": "Community Atlas (Independent Example)",
   "description": "Explore the island and its neighboring sites.",
   "curator": "Community Maintainers Example",
-  "homepage": "https://greenhouse.arteeh.com/",
+  "homepage": "https://greenhouse.a-worlds.org/",
   "updatedAt": "2026-12-13T00:00:00Z",
   "sites": [
     {
       "manifestVersion": "1.0",
       "name": "Greenhouse",
       "description": "Quiet floating greenhouse with shared presence and walkable terrain.",
-      "url": "https://greenhouse.arteeh.com/",
-      "manifestUrl": "https://greenhouse.arteeh.com/world.json",
+      "url": "https://greenhouse.a-worlds.org/",
+      "manifestUrl": "https://greenhouse.a-worlds.org/world.json",
       "author": "arteeh",
-      "icon": "https://greenhouse.arteeh.com/favicons/island-192.png",
+      "icon": "https://greenhouse.a-worlds.org/favicons/island-192.png",
       "capabilities": [
         "vr",
         "desktop",
