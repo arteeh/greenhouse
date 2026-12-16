@@ -1,4 +1,3 @@
-/* Greenhouse: site-defined spawn, navmesh constraint and portal validation. */
 (() => {
   const THREE = AFRAME.THREE;
   const MAX_STEP_HEIGHT = 0.65;
@@ -64,7 +63,6 @@
     const direct = pathWalkable(from, to.x, to.z);
     if (direct) return direct.point.clone();
 
-    // Slide along world X or Z when pushing diagonally against a navmesh edge.
     const slideX = Math.abs(to.x - from.x) > 1e-4 ? pathWalkable(from, to.x, from.z) : null;
     if (slideX) return slideX.point.clone();
     const slideZ = Math.abs(to.z - from.z) > 1e-4 ? pathWalkable(from, from.x, to.z) : null;
@@ -76,7 +74,7 @@
 
   function validate(point) {
     if (!navMesh || !point || ![point.x, point.y, point.z].every(Number.isFinite)) return false;
-    if (Math.hypot(point.x - 8.6, point.z - 4) < 2.45) return false; // arrival disk + margin
+    if (Math.hypot(point.x - 8.6, point.z - 4) < 2.45) return false;
     const hit = sampleGround(point.x, point.z, point.y);
     if (!hit) return false;
     if (hit.point.y < MIN_PORTAL_Y) return false;
@@ -137,8 +135,51 @@
     scene.addEventListener("componentinitialized", (e) => {
       if (e.detail?.name === "aw-portals") hook();
     });
-    if (scene.hasLoaded) hook();
-    else scene.addEventListener("loaded", hook, { once: true });
+    const installObjectiveGraphics = () => {
+      const G = window.AWorldsGraphics;
+      const ctrl = G && G.getController(scene);
+      if (!ctrl) return;
+      const modelEls = scene.querySelectorAll("a-entity[gltf-model]");
+      for (const el of modelEls) {
+        const applyAniso = () => {
+          const obj = el.getObject3D && el.getObject3D("mesh");
+          if (obj) ctrl.registerAnisotropy(obj);
+        };
+        if (el.getObject3D && el.getObject3D("mesh")) applyAniso();
+        else el.addEventListener("model-loaded", applyAniso, { once: true });
+      }
+      const skyEl = scene.querySelector("a-sky");
+      const skyImg = document.getElementById("sky");
+      const applySkyEnv = () => {
+        if (skyEl) {
+          const skyMesh = skyEl.getObject3D("mesh");
+          if (skyMesh) ctrl.registerAnisotropy(skyMesh);
+        }
+        if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
+          const envTex = new THREE.Texture(skyImg);
+          envTex.colorSpace = THREE.SRGBColorSpace;
+          envTex.needsUpdate = true;
+          ctrl.setEnvironmentFromTexture(envTex, {
+            groundColor: "#244032",
+            boost: 1.05,
+            intensity: 0.72,
+            probeIntensity: 0.38,
+            zenith: "#2c4678",
+            horizon: "#4a647a",
+            nadir: "#263f30"
+          });
+        }
+      };
+      if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) applySkyEnv();
+      else if (skyImg) skyImg.addEventListener("load", applySkyEnv, { once: true });
+    };
+
+    const onSceneReady = () => {
+      hook();
+      installObjectiveGraphics();
+    };
+    if (scene.hasLoaded) onSceneReady();
+    else scene.addEventListener("loaded", onSceneReady, { once: true });
   }
 
   if (document.readyState === "loading") {

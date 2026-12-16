@@ -14,24 +14,25 @@
 	<meta name="theme-color" content="#101c29">
 
 	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-	<script src="js/aw/controls.js?v=209755c"></script>
-	<script src="js/aw/avatar.js?v=209755c"></script>
-	<script src="js/aw/menu.js?v=209755c"></script>
-	<script src="js/aw/portals.js?v=209755c"></script>
-	<script src="js/aw/client.js?v=209755c"></script>
+	<script src="js/aw/controls.js?v=2e74715"></script>
+	<script src="js/aw/avatar.js?v=2e74715"></script>
+	<script src="js/aw/graphics.js?v=2e74715"></script>
+	<script src="js/aw/menu.js?v=2e74715"></script>
+	<script src="js/aw/portals.js?v=2e74715"></script>
+	<script src="js/aw/client.js?v=2e74715"></script>
 	<script src="js/texture-fix.js"></script>
-	<script src="js/island.js?v=1"></script>
+	<script src="js/island.js?v=2"></script>
 	<link rel="stylesheet" href="style.css">
 	<meta name="presence-server" content="https://multiplayer.arteeh.com">
-	<script src="js/aw/presence.js?v=209755c" data-room="greenhouse"></script>
-	<script src="js/aw/sharing.js?v=209755c"></script>
-	<script src="js/aw/shared-portals.js?v=209755c"></script>
-	<script src="js/aw/voice.js?v=209755c"></script>
-	<script src="js/aw/identity.js?v=209755c"></script>
+	<script src="js/aw/presence.js?v=2e74715" data-room="greenhouse"></script>
+	<script src="js/aw/sharing.js?v=2e74715"></script>
+	<script src="js/aw/shared-portals.js?v=2e74715"></script>
+	<script src="js/aw/voice.js?v=2e74715"></script>
+	<script src="js/aw/identity.js?v=2e74715"></script>
 </head>
 
 <body>
-	<a-scene aw-menu aw-portals aw-shared-portals aw-identity aw-voice aw-sharing>
+	<a-scene renderer="antialias: true; highRefreshRate: true; foveationLevel: 1" aw-graphics="quality: ultra; toneMapping: none; preserveUnlit: true; envIntensity: 0.72" aw-menu aw-portals aw-shared-portals aw-identity aw-voice aw-sharing>
 
 		<a-assets>
 			<a-asset-item id="earth"
@@ -116,7 +117,6 @@
 				 width="1.2"
 				 height="0.5"></a-image>
 
-		<!-- more dynamic stuff -->
 		<a-entity id="cphysical"
 				  gltf-model="#cphysical"
 				  position="0 0 0"
@@ -138,7 +138,6 @@
 				  rotation="0 0 0"
 				  scale="1 1 1"></a-entity>
 
-		<!-- controls -->
 		<a-entity id="rig" aw-person position="9 0.25 4" aw-controls aw-avatar>
 			<a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
 			<a-entity id="left" laser-controls="hand: left" raycaster="objects: .aw-hit"></a-entity>
