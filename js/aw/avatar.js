@@ -17,6 +17,7 @@
   const FIRST_PERSON_ONLY_LAYER_DEFAULT = 11;
   const mirrors = {};
   const springBones = {};
+  const mtoon = {};
   let mirrorRenderingActive = false;
 
   function isMirrorRendering() {
@@ -27,16 +28,92 @@
     mirrorRenderingActive = !!active;
   }
 
+  const FINGER_BONES = [
+    'leftThumbMetacarpal', 'leftThumbProximal', 'leftThumbDistal',
+    'leftIndexProximal', 'leftIndexIntermediate', 'leftIndexDistal',
+    'leftMiddleProximal', 'leftMiddleIntermediate', 'leftMiddleDistal',
+    'leftRingProximal', 'leftRingIntermediate', 'leftRingDistal',
+    'leftLittleProximal', 'leftLittleIntermediate', 'leftLittleDistal',
+    'rightThumbMetacarpal', 'rightThumbProximal', 'rightThumbDistal',
+    'rightIndexProximal', 'rightIndexIntermediate', 'rightIndexDistal',
+    'rightMiddleProximal', 'rightMiddleIntermediate', 'rightMiddleDistal',
+    'rightRingProximal', 'rightRingIntermediate', 'rightRingDistal',
+    'rightLittleProximal', 'rightLittleIntermediate', 'rightLittleDistal'
+  ];
+
+  const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
+
+  const FINGER_CHAIN_DEFS = {
+    thumb: [
+      { suffix: 'ThumbMetacarpal', maxAngle: 0.55 },
+      { suffix: 'ThumbProximal', maxAngle: 0.85 },
+      { suffix: 'ThumbDistal', maxAngle: 1.0 }
+    ],
+    index: [
+      { suffix: 'IndexProximal', maxAngle: 1.25 },
+      { suffix: 'IndexIntermediate', maxAngle: 1.45 },
+      { suffix: 'IndexDistal', maxAngle: 1.05 }
+    ],
+    middle: [
+      { suffix: 'MiddleProximal', maxAngle: 1.25 },
+      { suffix: 'MiddleIntermediate', maxAngle: 1.45 },
+      { suffix: 'MiddleDistal', maxAngle: 1.05 }
+    ],
+    ring: [
+      { suffix: 'RingProximal', maxAngle: 1.25 },
+      { suffix: 'RingIntermediate', maxAngle: 1.45 },
+      { suffix: 'RingDistal', maxAngle: 1.05 }
+    ],
+    little: [
+      { suffix: 'LittleProximal', maxAngle: 1.25 },
+      { suffix: 'LittleIntermediate', maxAngle: 1.45 },
+      { suffix: 'LittleDistal', maxAngle: 1.05 }
+    ]
+  };
+
+  const HAND_GESTURES = Object.freeze({
+    neutral: Object.freeze({ thumb: 0.15, index: 0.15, middle: 0.2, ring: 0.25, little: 0.3 }),
+    open: Object.freeze({ thumb: 0, index: 0, middle: 0, ring: 0, little: 0 }),
+    fist: Object.freeze({ thumb: 0.92, index: 1, middle: 1, ring: 1, little: 1 }),
+    point: Object.freeze({ thumb: 0.75, index: 0, middle: 0.98, ring: 1, little: 1 }),
+    peace: Object.freeze({ thumb: 0.85, index: 0, middle: 0, ring: 1, little: 1 }),
+    thumbsUp: Object.freeze({ thumb: 0, index: 1, middle: 1, ring: 1, little: 1 }),
+    rockOn: Object.freeze({ thumb: 0.75, index: 0, middle: 1, ring: 1, little: 0 })
+  });
+
+  const HAND_GESTURE_LOOKUP = {
+    neutral: 'neutral',
+    open: 'open',
+    fist: 'fist',
+    point: 'point',
+    peace: 'peace',
+    thumbsup: 'thumbsUp',
+    rockon: 'rockOn'
+  };
+
+  const VRM0_THUMB_REMAP = {
+    leftThumbProximal: 'leftThumbMetacarpal',
+    leftThumbIntermediate: 'leftThumbProximal',
+    rightThumbProximal: 'rightThumbMetacarpal',
+    rightThumbIntermediate: 'rightThumbProximal'
+  };
+
+  const XR_HAND_FINGER_JOINTS = {
+    thumb: ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'],
+    index: ['index-finger-metacarpal', 'index-finger-phalanx-proximal', 'index-finger-phalanx-intermediate', 'index-finger-phalanx-distal', 'index-finger-tip'],
+    middle: ['middle-finger-metacarpal', 'middle-finger-phalanx-proximal', 'middle-finger-phalanx-intermediate', 'middle-finger-phalanx-distal', 'middle-finger-tip'],
+    ring: ['ring-finger-metacarpal', 'ring-finger-phalanx-proximal', 'ring-finger-phalanx-intermediate', 'ring-finger-phalanx-distal', 'ring-finger-tip'],
+    little: ['pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'pinky-finger-phalanx-intermediate', 'pinky-finger-phalanx-distal', 'pinky-finger-tip']
+  };
+
   const CANONICAL_BONES = [
     'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
     'leftEye', 'rightEye',
     'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
     'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
     'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
-    'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes',
-    'leftMiddleProximal', 'rightMiddleProximal',
-    'leftIndexProximal', 'rightIndexProximal'
-  ];
+    'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'
+  ].concat(FINGER_BONES);
 
   const CENTER_BONE_ALIASES = {
     hips: 'hips',
@@ -97,12 +174,169 @@
     toe: 'Toes',
     toebase: 'Toes',
     ball: 'Toes',
-    middleproximal: 'MiddleProximal',
-    middle1: 'MiddleProximal',
-    handmiddle1: 'MiddleProximal',
+    thumbmetacarpal: 'ThumbMetacarpal',
+    thumb1: 'ThumbMetacarpal',
+    thumb01: 'ThumbMetacarpal',
+    handthumb1: 'ThumbMetacarpal',
+    handthumb01: 'ThumbMetacarpal',
+    fthumb1: 'ThumbMetacarpal',
+    fthumb01: 'ThumbMetacarpal',
+    thumbfinger1: 'ThumbMetacarpal',
+    thumbfinger01: 'ThumbMetacarpal',
+    thumbproximal: 'ThumbProximal',
+    thumbintermediate: 'ThumbProximal',
+    thumb2: 'ThumbProximal',
+    thumb02: 'ThumbProximal',
+    handthumb2: 'ThumbProximal',
+    handthumb02: 'ThumbProximal',
+    fthumb2: 'ThumbProximal',
+    fthumb02: 'ThumbProximal',
+    thumbfinger2: 'ThumbProximal',
+    thumbfinger02: 'ThumbProximal',
+    thumbdistal: 'ThumbDistal',
+    thumb3: 'ThumbDistal',
+    thumb03: 'ThumbDistal',
+    handthumb3: 'ThumbDistal',
+    handthumb03: 'ThumbDistal',
+    fthumb3: 'ThumbDistal',
+    fthumb03: 'ThumbDistal',
+    thumbfinger3: 'ThumbDistal',
+    thumbfinger03: 'ThumbDistal',
     indexproximal: 'IndexProximal',
     index1: 'IndexProximal',
-    handindex1: 'IndexProximal'
+    index01: 'IndexProximal',
+    handindex1: 'IndexProximal',
+    handindex01: 'IndexProximal',
+    findex1: 'IndexProximal',
+    findex01: 'IndexProximal',
+    indexfinger1: 'IndexProximal',
+    indexfinger01: 'IndexProximal',
+    indexintermediate: 'IndexIntermediate',
+    index2: 'IndexIntermediate',
+    index02: 'IndexIntermediate',
+    handindex2: 'IndexIntermediate',
+    handindex02: 'IndexIntermediate',
+    findex2: 'IndexIntermediate',
+    findex02: 'IndexIntermediate',
+    indexfinger2: 'IndexIntermediate',
+    indexfinger02: 'IndexIntermediate',
+    indexdistal: 'IndexDistal',
+    index3: 'IndexDistal',
+    index03: 'IndexDistal',
+    handindex3: 'IndexDistal',
+    handindex03: 'IndexDistal',
+    findex3: 'IndexDistal',
+    findex03: 'IndexDistal',
+    indexfinger3: 'IndexDistal',
+    indexfinger03: 'IndexDistal',
+    middleproximal: 'MiddleProximal',
+    middle1: 'MiddleProximal',
+    middle01: 'MiddleProximal',
+    handmiddle1: 'MiddleProximal',
+    handmiddle01: 'MiddleProximal',
+    fmiddle1: 'MiddleProximal',
+    fmiddle01: 'MiddleProximal',
+    middlefinger1: 'MiddleProximal',
+    middlefinger01: 'MiddleProximal',
+    middleintermediate: 'MiddleIntermediate',
+    middle2: 'MiddleIntermediate',
+    middle02: 'MiddleIntermediate',
+    handmiddle2: 'MiddleIntermediate',
+    handmiddle02: 'MiddleIntermediate',
+    fmiddle2: 'MiddleIntermediate',
+    fmiddle02: 'MiddleIntermediate',
+    middlefinger2: 'MiddleIntermediate',
+    middlefinger02: 'MiddleIntermediate',
+    middledistal: 'MiddleDistal',
+    middle3: 'MiddleDistal',
+    middle03: 'MiddleDistal',
+    handmiddle3: 'MiddleDistal',
+    handmiddle03: 'MiddleDistal',
+    fmiddle3: 'MiddleDistal',
+    fmiddle03: 'MiddleDistal',
+    middlefinger3: 'MiddleDistal',
+    middlefinger03: 'MiddleDistal',
+    ringproximal: 'RingProximal',
+    ring1: 'RingProximal',
+    ring01: 'RingProximal',
+    handring1: 'RingProximal',
+    handring01: 'RingProximal',
+    fring1: 'RingProximal',
+    fring01: 'RingProximal',
+    ringfinger1: 'RingProximal',
+    ringfinger01: 'RingProximal',
+    ringintermediate: 'RingIntermediate',
+    ring2: 'RingIntermediate',
+    ring02: 'RingIntermediate',
+    handring2: 'RingIntermediate',
+    handring02: 'RingIntermediate',
+    fring2: 'RingIntermediate',
+    fring02: 'RingIntermediate',
+    ringfinger2: 'RingIntermediate',
+    ringfinger02: 'RingIntermediate',
+    ringdistal: 'RingDistal',
+    ring3: 'RingDistal',
+    ring03: 'RingDistal',
+    handring3: 'RingDistal',
+    handring03: 'RingDistal',
+    fring3: 'RingDistal',
+    fring03: 'RingDistal',
+    ringfinger3: 'RingDistal',
+    ringfinger03: 'RingDistal',
+    littleproximal: 'LittleProximal',
+    little1: 'LittleProximal',
+    little01: 'LittleProximal',
+    handlittle1: 'LittleProximal',
+    handlittle01: 'LittleProximal',
+    flittle1: 'LittleProximal',
+    flittle01: 'LittleProximal',
+    littlefinger1: 'LittleProximal',
+    littlefinger01: 'LittleProximal',
+    pinkyproximal: 'LittleProximal',
+    pinky1: 'LittleProximal',
+    pinky01: 'LittleProximal',
+    handpinky1: 'LittleProximal',
+    handpinky01: 'LittleProximal',
+    fpinky1: 'LittleProximal',
+    fpinky01: 'LittleProximal',
+    pinkyfinger1: 'LittleProximal',
+    pinkyfinger01: 'LittleProximal',
+    littleintermediate: 'LittleIntermediate',
+    little2: 'LittleIntermediate',
+    little02: 'LittleIntermediate',
+    handlittle2: 'LittleIntermediate',
+    handlittle02: 'LittleIntermediate',
+    flittle2: 'LittleIntermediate',
+    flittle02: 'LittleIntermediate',
+    littlefinger2: 'LittleIntermediate',
+    littlefinger02: 'LittleIntermediate',
+    pinkyintermediate: 'LittleIntermediate',
+    pinky2: 'LittleIntermediate',
+    pinky02: 'LittleIntermediate',
+    handpinky2: 'LittleIntermediate',
+    handpinky02: 'LittleIntermediate',
+    fpinky2: 'LittleIntermediate',
+    fpinky02: 'LittleIntermediate',
+    pinkyfinger2: 'LittleIntermediate',
+    pinkyfinger02: 'LittleIntermediate',
+    littledistal: 'LittleDistal',
+    little3: 'LittleDistal',
+    little03: 'LittleDistal',
+    handlittle3: 'LittleDistal',
+    handlittle03: 'LittleDistal',
+    flittle3: 'LittleDistal',
+    flittle03: 'LittleDistal',
+    littlefinger3: 'LittleDistal',
+    littlefinger03: 'LittleDistal',
+    pinkydistal: 'LittleDistal',
+    pinky3: 'LittleDistal',
+    pinky03: 'LittleDistal',
+    handpinky3: 'LittleDistal',
+    handpinky03: 'LittleDistal',
+    fpinky3: 'LittleDistal',
+    fpinky03: 'LittleDistal',
+    pinkyfinger3: 'LittleDistal',
+    pinkyfinger03: 'LittleDistal'
   };
 
   function matchBoneAlias(rawName) {
@@ -146,7 +380,7 @@
       }
     }
 
-    const cleaned = rest.replace(/\.\d+$/, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const cleaned = rest.replace(/\.\d{3,}$/, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
     if (!cleaned) return null;
 
     if (/(end|nub|twist|roll|helper|ik|target|pole|ctrl)$/.test(cleaned)) {
@@ -230,7 +464,8 @@
       for (let j = 0; j < hb0.length; j++) {
         const b0 = hb0[j];
         if (b0 && b0.bone && typeof b0.node === 'number') {
-          boneNodeIndices[b0.bone] = b0.node;
+          const mappedKey = VRM0_THUMB_REMAP[b0.bone] || b0.bone;
+          boneNodeIndices[mappedKey] = b0.node;
         }
       }
       const fp0 = vrm0.firstPerson || {};
@@ -265,14 +500,37 @@
       }
     }
 
+    const legacyThumbSeen = { left: false, right: false };
+    function assignNodeBone(rawName, nodeIdx) {
+      const matched = matchBoneAlias(rawName);
+      if (!matched) return;
+      if (matched === 'leftThumbProximal' || matched === 'rightThumbProximal') {
+        const side = matched === 'leftThumbProximal' ? 'left' : 'right';
+        const metaKey = side + 'ThumbMetacarpal';
+        const isLegacyIntermediate = /thumb[\s_.-]*intermediate/i.test(rawName);
+        if (isLegacyIntermediate) {
+          legacyThumbSeen[side] = true;
+          if (boneNodeIndices[matched] !== undefined && boneNodeIndices[metaKey] === undefined) {
+            boneNodeIndices[metaKey] = boneNodeIndices[matched];
+          }
+          boneNodeIndices[matched] = nodeIdx;
+          return;
+        }
+        if (legacyThumbSeen[side] && boneNodeIndices[metaKey] === undefined) {
+          boneNodeIndices[metaKey] = nodeIdx;
+          return;
+        }
+      }
+      if (boneNodeIndices[matched] === undefined) {
+        boneNodeIndices[matched] = nodeIdx;
+      }
+    }
+
     for (let p = 0; p < skinJointOrder.length; p++) {
       const jIdx = skinJointOrder[p];
       const jNode = nodes[jIdx];
       if (!jNode || !jNode.name) continue;
-      const matched = matchBoneAlias(jNode.name);
-      if (matched && boneNodeIndices[matched] === undefined) {
-        boneNodeIndices[matched] = jIdx;
-      }
+      assignNodeBone(jNode.name, jIdx);
     }
 
     for (let n = 0; n < nodes.length; n++) {
@@ -281,10 +539,7 @@
       if (!node || !node.name) continue;
       if (node.skin !== undefined) continue;
       if (skinJointOrder.length > 0 && node.mesh !== undefined) continue;
-      const m = matchBoneAlias(node.name);
-      if (m && boneNodeIndices[m] === undefined) {
-        boneNodeIndices[m] = n;
-      }
+      assignNodeBone(node.name, n);
     }
 
     return { format, boneNodeIndices, firstPerson: null, meta: null };
@@ -860,7 +1115,7 @@
         this.needsReset = false;
       },
 
-      step: function (dtSeconds, maxJoints, stepHz) {
+      step: function (dtSeconds, maxJoints, stepHz, dynamicSpheres) {
         if (!(dtSeconds > 0)) return 0;
         if (wrapper) wrapper.updateMatrixWorld(true);
         const rootScale = wrapper ? matrixWorldUniformScale(wrapper.matrixWorld) : 1;
@@ -1005,6 +1260,29 @@
               }
             }
 
+            if (dynamicSpheres && dynamicSpheres.length > 0) {
+              for (let dsIdx = 0; dsIdx < dynamicSpheres.length; dsIdx++) {
+                const ds = dynamicSpheres[dsIdx];
+                tmpColDelta.subVectors(tmpNextTail, ds.pos);
+                const dLen = tmpColDelta.length();
+                const dDist = dLen - worldHitRadius - ds.radius;
+                if (dDist < 0) {
+                  if (dLen > 1e-8) {
+                    tmpColDelta.multiplyScalar(1 / dLen);
+                  } else {
+                    tmpColDelta.set(0, 1, 0);
+                  }
+                  tmpNextTail.addScaledVector(tmpColDelta, -dDist);
+                  tmpNextTail.sub(tmpPosA);
+                  if (tmpNextTail.lengthSq() > 1e-12) {
+                    tmpNextTail.normalize().multiplyScalar(worldBoneLength).add(tmpPosA);
+                  } else {
+                    tmpNextTail.copy(tmpPosA).addScaledVector(tmpAxis, worldBoneLength);
+                  }
+                }
+              }
+            }
+
             jt.prevTail.copy(jt.currentTail);
             if (jt.center) {
               jt.currentTail.copy(tmpNextTail).applyMatrix4(getCenterInverse(jt.center));
@@ -1037,6 +1315,2583 @@
         this.wasActive = true;
         this.activeJointCount = simCount;
         return simCount;
+      }
+    };
+
+    return runtime;
+  }
+
+
+  function mtoonClamp(v, lo, hi) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return lo;
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function mtoonNum(v, fallback) {
+    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  }
+
+  function mtoonLerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function mtoonSrgbToLinear(c) {
+    const x = mtoonClamp(c, 0, 1);
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  }
+
+  function mtoonParseRgb(arr, fallback, fromSrgb) {
+    if (!Array.isArray(arr) || arr.length < 3) return fallback.slice();
+    const out = [
+      mtoonNum(arr[0], fallback[0]),
+      mtoonNum(arr[1], fallback[1]),
+      mtoonNum(arr[2], fallback[2])
+    ];
+    if (fromSrgb) {
+      out[0] = mtoonSrgbToLinear(out[0]);
+      out[1] = mtoonSrgbToLinear(out[1]);
+      out[2] = mtoonSrgbToLinear(out[2]);
+    }
+    return out;
+  }
+
+  function mtoonParseRgba(arr, fallback, fromSrgb) {
+    if (!Array.isArray(arr) || arr.length < 3) return fallback.slice();
+    const out = [
+      mtoonNum(arr[0], fallback[0]),
+      mtoonNum(arr[1], fallback[1]),
+      mtoonNum(arr[2], fallback[2]),
+      mtoonClamp(mtoonNum(arr[3], fallback[3]), 0, 1)
+    ];
+    if (fromSrgb) {
+      out[0] = mtoonSrgbToLinear(out[0]);
+      out[1] = mtoonSrgbToLinear(out[1]);
+      out[2] = mtoonSrgbToLinear(out[2]);
+    }
+    return out;
+  }
+
+  function mtoonParseTexInfo(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    if (typeof obj.index !== 'number' || !Number.isInteger(obj.index) || obj.index < 0) return null;
+    const info = {
+      index: obj.index,
+      texCoord: typeof obj.texCoord === 'number' && Number.isInteger(obj.texCoord) ? obj.texCoord : 0
+    };
+    if (typeof obj.scale === 'number' && Number.isFinite(obj.scale)) {
+      info.scale = obj.scale;
+    }
+    const xt = obj.extensions && obj.extensions.KHR_texture_transform;
+    if (xt && typeof xt === 'object') {
+      info.transform = {
+        offset: Array.isArray(xt.offset) && xt.offset.length >= 2
+          ? [mtoonNum(xt.offset[0], 0), mtoonNum(xt.offset[1], 0)]
+          : [0, 0],
+        scale: Array.isArray(xt.scale) && xt.scale.length >= 2
+          ? [mtoonNum(xt.scale[0], 1), mtoonNum(xt.scale[1], 1)]
+          : [1, 1],
+        rotation: mtoonNum(xt.rotation, 0)
+      };
+    }
+    return info;
+  }
+
+  function mtoonTexInfoFromIndex(idx) {
+    if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0) return null;
+    return { index: idx, texCoord: 0 };
+  }
+
+  function parseMToonFromGltfJson(json) {
+    const empty = { format: 'none', count: 0, materials: {} };
+    if (!json || typeof json !== 'object' || !Array.isArray(json.materials)) return empty;
+
+    const gltfMaterials = json.materials;
+    const v0Props = json.extensions && json.extensions.VRM && Array.isArray(json.extensions.VRM.materialProperties)
+      ? json.extensions.VRM.materialProperties
+      : null;
+
+    const result = {};
+    let count = 0;
+    let detectedFormat = 'none';
+
+    for (let i = 0; i < gltfMaterials.length; i++) {
+      const mat = gltfMaterials[i];
+      if (!mat || typeof mat !== 'object') continue;
+      const pbr = mat.pbrMetallicRoughness && typeof mat.pbrMetallicRoughness === 'object'
+        ? mat.pbrMetallicRoughness
+        : {};
+      const m1 = mat.extensions && mat.extensions.VRMC_materials_mtoon && typeof mat.extensions.VRMC_materials_mtoon === 'object'
+        ? mat.extensions.VRMC_materials_mtoon
+        : null;
+
+      if (m1) {
+        const alphaModeRaw = typeof mat.alphaMode === 'string' ? mat.alphaMode.toUpperCase() : 'OPAQUE';
+        const alphaMode = alphaModeRaw === 'MASK' || alphaModeRaw === 'BLEND' ? alphaModeRaw : 'OPAQUE';
+        const emissiveStrength = mat.extensions && mat.extensions.KHR_materials_emissive_strength
+          ? Math.max(0, mtoonNum(mat.extensions.KHR_materials_emissive_strength.emissiveStrength, 1))
+          : 1;
+        const emissiveBase = mtoonParseRgb(mat.emissiveFactor, [0, 0, 0], false);
+        const emissiveFactor = [
+          emissiveBase[0] * emissiveStrength,
+          emissiveBase[1] * emissiveStrength,
+          emissiveBase[2] * emissiveStrength
+        ];
+        const baseTex = mtoonParseTexInfo(pbr.baseColorTexture);
+        const shadeTex = mtoonParseTexInfo(m1.shadeMultiplyTexture);
+        const shiftTex = mtoonParseTexInfo(m1.shadingShiftTexture);
+        const normalTex = mtoonParseTexInfo(mat.normalTexture);
+        const emissiveTex = mtoonParseTexInfo(mat.emissiveTexture);
+        const matcapTex = mtoonParseTexInfo(m1.matcapTexture);
+        const rimTex = mtoonParseTexInfo(m1.rimMultiplyTexture);
+        const outlineWidthTex = mtoonParseTexInfo(m1.outlineWidthMultiplyTexture);
+        const uvAnimMaskTex = mtoonParseTexInfo(m1.uvAnimationMaskTexture);
+        const owModeRaw = typeof m1.outlineWidthMode === 'string' ? m1.outlineWidthMode : 'none';
+        const outlineWidthMode = owModeRaw === 'worldCoordinates' || owModeRaw === 'screenCoordinates' ? owModeRaw : 'none';
+
+        result[i] = {
+          version: 'vrm1',
+          materialIndex: i,
+          alphaMode,
+          alphaCutoff: mtoonClamp(mtoonNum(mat.alphaCutoff, 0.5), 0, 1),
+          doubleSided: Boolean(mat.doubleSided),
+          cullMode: mat.doubleSided ? 'none' : 'back',
+          transparentWithZWrite: Boolean(m1.transparentWithZWrite),
+          renderQueueOffsetNumber: Math.round(mtoonClamp(mtoonNum(m1.renderQueueOffsetNumber, 0), -9, 9)),
+          baseColorFactor: mtoonParseRgba(pbr.baseColorFactor, [1, 1, 1, 1], false),
+          baseColorTexture: baseTex,
+          shadeColorFactor: mtoonParseRgb(m1.shadeColorFactor, [1, 1, 1], false),
+          shadeMultiplyTexture: shadeTex,
+          shadingShiftFactor: mtoonClamp(mtoonNum(m1.shadingShiftFactor, 0), -1, 1),
+          shadingShiftTexture: shiftTex,
+          shadingShiftTextureScale: shiftTex ? mtoonNum(shiftTex.scale, 1) : 1,
+          shadingToonyFactor: mtoonClamp(mtoonNum(m1.shadingToonyFactor, 0.9), 0, 1),
+          giEqualizationFactor: mtoonClamp(mtoonNum(m1.giEqualizationFactor, 0.9), 0, 1),
+          lightColorAttenuation: 0,
+          normalTexture: normalTex,
+          normalScale: normalTex ? mtoonNum(normalTex.scale, 1) : 1,
+          emissiveFactor,
+          emissiveTexture: emissiveTex,
+          matcapFactor: matcapTex ? mtoonParseRgb(m1.matcapFactor, [1, 1, 1], false) : [0, 0, 0],
+          matcapTexture: matcapTex,
+          parametricRimColorFactor: mtoonParseRgb(m1.parametricRimColorFactor, [0, 0, 0], false),
+          parametricRimFresnelPowerFactor: Math.max(0, mtoonNum(m1.parametricRimFresnelPowerFactor, 5)),
+          parametricRimLiftFactor: mtoonNum(m1.parametricRimLiftFactor, 0),
+          rimMultiplyTexture: rimTex,
+          rimLightingMixFactor: mtoonClamp(mtoonNum(m1.rimLightingMixFactor, 1), 0, 1),
+          outlineWidthMode,
+          outlineWidthFactor: Math.max(0, mtoonNum(m1.outlineWidthFactor, 0)),
+          outlineWidthMultiplyTexture: outlineWidthTex,
+          outlineColorFactor: mtoonParseRgb(m1.outlineColorFactor, [0, 0, 0], false),
+          outlineLightingMixFactor: mtoonClamp(mtoonNum(m1.outlineLightingMixFactor, 1), 0, 1),
+          uvAnimationMaskTexture: uvAnimMaskTex,
+          uvAnimationScrollXSpeedFactor: mtoonNum(m1.uvAnimationScrollXSpeedFactor, 0),
+          uvAnimationScrollYSpeedFactor: mtoonNum(m1.uvAnimationScrollYSpeedFactor, 0),
+          uvAnimationRotationSpeedFactor: mtoonNum(m1.uvAnimationRotationSpeedFactor, 0),
+          uvTransform: baseTex && baseTex.transform ? baseTex.transform : null
+        };
+        count++;
+        detectedFormat = 'vrm1';
+        continue;
+      }
+
+      if (v0Props && i < v0Props.length) {
+        const mp = v0Props[i];
+        if (!mp || typeof mp !== 'object' || typeof mp.shader !== 'string' || mp.shader.indexOf('MToon') === -1) {
+          continue;
+        }
+        const fp = mp.floatProperties && typeof mp.floatProperties === 'object' ? mp.floatProperties : {};
+        const vp = mp.vectorProperties && typeof mp.vectorProperties === 'object' ? mp.vectorProperties : {};
+        const tp = mp.textureProperties && typeof mp.textureProperties === 'object' ? mp.textureProperties : {};
+        const tm = mp.tagMap && typeof mp.tagMap === 'object' ? mp.tagMap : {};
+
+        let blendMode = Math.round(mtoonNum(fp._BlendMode, -1));
+        if (blendMode < 0 || blendMode > 3) {
+          if (tm.RenderType === 'TransparentCutout') blendMode = 1;
+          else if (tm.RenderType === 'Transparent') blendMode = fp._ZWrite === 1 ? 3 : 2;
+          else if (mat.alphaMode === 'MASK') blendMode = 1;
+          else if (mat.alphaMode === 'BLEND') blendMode = 2;
+          else blendMode = 0;
+        }
+        const alphaMode = blendMode === 1 ? 'MASK' : (blendMode === 2 || blendMode === 3 ? 'BLEND' : 'OPAQUE');
+        const transparentWithZWrite = blendMode === 3;
+        const alphaCutoff = mtoonClamp(mtoonNum(fp._Cutoff, mtoonNum(mat.alphaCutoff, 0.5)), 0, 1);
+
+        const cullRaw = Math.round(mtoonNum(fp._CullMode, mat.doubleSided ? 0 : 2));
+        const cullMode = cullRaw === 0 ? 'none' : (cullRaw === 1 ? 'front' : 'back');
+        const doubleSided = cullMode === 'none';
+
+        let baseQueue = 2000;
+        if (blendMode === 1) baseQueue = 2450;
+        else if (blendMode === 3) baseQueue = 2501;
+        else if (blendMode === 2) baseQueue = 3000;
+        const rq = mtoonNum(mp.renderQueue, baseQueue);
+        const renderQueueOffsetNumber = Math.round(mtoonClamp(rq - baseQueue, -9, 9));
+
+        const v0Shift = mtoonClamp(mtoonNum(fp._ShadeShift, 0), -1, 1);
+        const v0Toony = mtoonClamp(mtoonNum(fp._ShadeToony, 0.9), 0, 1);
+        const shadingToonyFactor = mtoonClamp(mtoonLerp(v0Toony, 1, 0.5 + 0.5 * v0Shift), 0, 1);
+        const shadingShiftFactor = mtoonClamp(-v0Shift - (1 - shadingToonyFactor), -1, 1);
+
+        const baseColorFactor = Array.isArray(vp._Color)
+          ? mtoonParseRgba(vp._Color, [1, 1, 1, 1], true)
+          : mtoonParseRgba(pbr.baseColorFactor, [1, 1, 1, 1], false);
+        const shadeColorFactor = Array.isArray(vp._ShadeColor)
+          ? mtoonParseRgb(vp._ShadeColor, [1, 1, 1], true)
+          : [1, 1, 1];
+        const emissiveFactor = Array.isArray(vp._EmissionColor)
+          ? [
+            Math.max(0, mtoonNum(vp._EmissionColor[0], 0)),
+            Math.max(0, mtoonNum(vp._EmissionColor[1], 0)),
+            Math.max(0, mtoonNum(vp._EmissionColor[2], 0))
+          ]
+          : mtoonParseRgb(mat.emissiveFactor, [0, 0, 0], false);
+
+        const baseTex = mtoonTexInfoFromIndex(tp._MainTex) || mtoonParseTexInfo(pbr.baseColorTexture);
+        const shadeTex = mtoonTexInfoFromIndex(tp._ShadeTexture) || baseTex;
+        const normalTex = mtoonTexInfoFromIndex(tp._BumpMap) || mtoonParseTexInfo(mat.normalTexture);
+        const emissiveTex = mtoonTexInfoFromIndex(tp._EmissionMap) || mtoonParseTexInfo(mat.emissiveTexture);
+        const matcapTex = mtoonTexInfoFromIndex(tp._SphereAdd);
+        const rimTex = mtoonTexInfoFromIndex(tp._RimTexture);
+        const outlineWidthTex = mtoonTexInfoFromIndex(tp._OutlineWidthTexture);
+        const uvAnimMaskTex = mtoonTexInfoFromIndex(tp._UvAnimMaskTexture);
+
+        const owModeInt = Math.round(mtoonNum(fp._OutlineWidthMode, 0));
+        const outlineWidthMode = owModeInt === 1
+          ? 'worldCoordinates'
+          : (owModeInt === 2 ? 'screenCoordinates' : 'none');
+        const outlineWidthFactor = Math.max(0, mtoonNum(fp._OutlineWidth, 0) * 0.01);
+        const outlineColorModeInt = Math.round(mtoonNum(fp._OutlineColorMode, 0));
+        const outlineLightingMixFactor = outlineColorModeInt === 1
+          ? mtoonClamp(mtoonNum(fp._OutlineLightingMix, 1), 0, 1)
+          : 0;
+
+        let uvTransform = baseTex && baseTex.transform ? baseTex.transform : null;
+        if (Array.isArray(vp._MainTex) && vp._MainTex.length >= 4) {
+          uvTransform = {
+            offset: [mtoonNum(vp._MainTex[0], 0), mtoonNum(vp._MainTex[1], 0)],
+            scale: [mtoonNum(vp._MainTex[2], 1), mtoonNum(vp._MainTex[3], 1)],
+            rotation: 0
+          };
+        }
+
+        result[i] = {
+          version: 'vrm0',
+          materialIndex: i,
+          alphaMode,
+          alphaCutoff,
+          doubleSided,
+          cullMode,
+          transparentWithZWrite,
+          renderQueueOffsetNumber,
+          baseColorFactor,
+          baseColorTexture: baseTex,
+          shadeColorFactor,
+          shadeMultiplyTexture: shadeTex,
+          shadingShiftFactor,
+          shadingShiftTexture: null,
+          shadingShiftTextureScale: 1,
+          shadingToonyFactor,
+          giEqualizationFactor: mtoonClamp(1 - mtoonNum(fp._IndirectLightIntensity, 0.1), 0, 1),
+          lightColorAttenuation: mtoonClamp(mtoonNum(fp._LightColorAttenuation, 0), 0, 1),
+          normalTexture: normalTex,
+          normalScale: mtoonNum(fp._BumpScale, normalTex ? mtoonNum(normalTex.scale, 1) : 1),
+          emissiveFactor,
+          emissiveTexture: emissiveTex,
+          matcapFactor: matcapTex ? [1, 1, 1] : [0, 0, 0],
+          matcapTexture: matcapTex,
+          parametricRimColorFactor: mtoonParseRgb(vp._RimColor, [0, 0, 0], true),
+          parametricRimFresnelPowerFactor: Math.max(0, mtoonNum(fp._RimFresnelPower, 1)),
+          parametricRimLiftFactor: mtoonNum(fp._RimLift, 0),
+          rimMultiplyTexture: rimTex,
+          rimLightingMixFactor: mtoonClamp(mtoonNum(fp._RimLightingMix, 0), 0, 1),
+          outlineWidthMode,
+          outlineWidthFactor,
+          outlineWidthMultiplyTexture: outlineWidthTex,
+          outlineColorFactor: mtoonParseRgb(vp._OutlineColor, [0, 0, 0], true),
+          outlineLightingMixFactor,
+          uvAnimationMaskTexture: uvAnimMaskTex,
+          uvAnimationScrollXSpeedFactor: mtoonNum(fp._UvAnimScrollX, 0),
+          uvAnimationScrollYSpeedFactor: -mtoonNum(fp._UvAnimScrollY, 0),
+          uvAnimationRotationSpeedFactor: mtoonNum(fp._UvAnimRotation, 0) * Math.PI * 2,
+          uvTransform
+        };
+        count++;
+        if (detectedFormat === 'none') detectedFormat = 'vrm0';
+      }
+    }
+
+    return { format: detectedFormat, count, materials: result };
+  }
+
+  function collectMToonTextureRequests(parsedMToon) {
+    const requests = {};
+    if (!parsedMToon || !parsedMToon.materials) return requests;
+    const keys = Object.keys(parsedMToon.materials);
+    const srgbFields = ['baseColorTexture', 'shadeMultiplyTexture', 'emissiveTexture', 'matcapTexture', 'rimMultiplyTexture'];
+    const linearFields = ['normalTexture', 'shadingShiftTexture', 'outlineWidthMultiplyTexture', 'uvAnimationMaskTexture'];
+    for (let i = 0; i < keys.length; i++) {
+      const def = parsedMToon.materials[keys[i]];
+      for (let s = 0; s < srgbFields.length; s++) {
+        const t = def[srgbFields[s]];
+        if (t && typeof t.index === 'number') {
+          if (!requests[t.index]) requests[t.index] = { srgb: false, linear: false };
+          requests[t.index].srgb = true;
+        }
+      }
+      for (let l = 0; l < linearFields.length; l++) {
+        const t = def[linearFields[l]];
+        if (t && typeof t.index === 'number') {
+          if (!requests[t.index]) requests[t.index] = { srgb: false, linear: false };
+          requests[t.index].linear = true;
+        }
+      }
+    }
+    return requests;
+  }
+
+  function loadMToonTextures(THREE, gltf, parsedMToon) {
+    const requests = collectMToonTextureRequests(parsedMToon);
+    const indices = Object.keys(requests);
+    if (indices.length === 0 || !gltf || !gltf.parser || typeof gltf.parser.getDependency !== 'function') {
+      return Promise.resolve({ srgb: {}, linear: {} });
+    }
+    const srgbMap = {};
+    const linearMap = {};
+    const srgbSpace = THREE.SRGBColorSpace || 'srgb';
+    const linearSpace = THREE.NoColorSpace || '';
+    const tasks = indices.map(function (k) {
+      const idx = Number(k);
+      const req = requests[k];
+      return Promise.resolve(gltf.parser.getDependency('texture', idx)).then(function (tex) {
+        if (!tex) return;
+        if (req.srgb && req.linear) {
+          const sTex = tex.clone();
+          sTex.colorSpace = srgbSpace;
+          sTex.needsUpdate = true;
+          const lTex = tex.clone();
+          lTex.colorSpace = linearSpace;
+          lTex.needsUpdate = true;
+          srgbMap[idx] = sTex;
+          linearMap[idx] = lTex;
+        } else if (req.srgb) {
+          tex.colorSpace = srgbSpace;
+          tex.needsUpdate = true;
+          srgbMap[idx] = tex;
+        } else if (req.linear) {
+          tex.colorSpace = linearSpace;
+          tex.needsUpdate = true;
+          linearMap[idx] = tex;
+        }
+      }).catch(function () {});
+    });
+    return Promise.all(tasks).then(function () {
+      return { srgb: srgbMap, linear: linearMap };
+    });
+  }
+
+  function buildMToonUvMatrix(THREE, transform) {
+    const m = new THREE.Matrix3();
+    if (!transform) return m;
+    const ox = transform.offset ? transform.offset[0] : 0;
+    const oy = transform.offset ? transform.offset[1] : 0;
+    const sx = transform.scale ? transform.scale[0] : 1;
+    const sy = transform.scale ? transform.scale[1] : 1;
+    const rot = transform.rotation || 0;
+    m.setUvTransform(ox, oy, sx, sy, rot, 0, 0);
+    return m;
+  }
+
+  const MTOON_SURFACE_VERTEX_SHADER = [
+    'varying vec3 vViewPosition;',
+    'varying vec2 vMtoonUv;',
+    '#include <common>',
+    '#include <uv_pars_vertex>',
+    '#include <color_pars_vertex>',
+    '#include <fog_pars_vertex>',
+    '#include <normal_pars_vertex>',
+    '#include <morphtarget_pars_vertex>',
+    '#include <skinning_pars_vertex>',
+    '#include <shadowmap_pars_vertex>',
+    '#include <logdepthbuf_pars_vertex>',
+    '#include <clipping_planes_pars_vertex>',
+    'void main() {',
+    '  #include <uv_vertex>',
+    '  vMtoonUv = uv;',
+    '  #include <color_vertex>',
+    '  #include <morphcolor_vertex>',
+    '  #include <beginnormal_vertex>',
+    '  #include <morphnormal_vertex>',
+    '  #include <skinbase_vertex>',
+    '  #include <skinnormal_vertex>',
+    '  #include <defaultnormal_vertex>',
+    '  #include <normal_vertex>',
+    '  #include <begin_vertex>',
+    '  #include <morphtarget_vertex>',
+    '  #include <skinning_vertex>',
+    '  #include <project_vertex>',
+    '  #include <logdepthbuf_vertex>',
+    '  #include <clipping_planes_vertex>',
+    '  vViewPosition = - mvPosition.xyz;',
+    '  #include <worldpos_vertex>',
+    '  #include <shadowmap_vertex>',
+    '  #include <fog_vertex>',
+    '}'
+  ].join('\n');
+
+  const MTOON_SURFACE_FRAGMENT_SHADER = [
+    'varying vec3 vViewPosition;',
+    'varying vec2 vMtoonUv;',
+    'uniform vec4 uBaseColorFactor;',
+    'uniform vec3 uShadeColorFactor;',
+    'uniform vec3 uEmissiveFactor;',
+    'uniform vec3 uMatcapFactor;',
+    'uniform vec3 uParametricRimColorFactor;',
+    'uniform float uParametricRimFresnelPowerFactor;',
+    'uniform float uParametricRimLiftFactor;',
+    'uniform float uRimLightingMixFactor;',
+    'uniform float uShadingShiftFactor;',
+    'uniform float uShadingShiftTextureScale;',
+    'uniform float uShadingToonyFactor;',
+    'uniform float uGiEqualizationFactor;',
+    'uniform float uLightColorAttenuation;',
+    'uniform float uAlphaCutoff;',
+    'uniform vec2 uNormalScale;',
+    'uniform mat3 uUvTransform;',
+    'uniform float uUvAnimPhase;',
+    'uniform vec2 uUvAnimScroll;',
+    'uniform float uUvAnimRotation;',
+    '#ifdef MTOON_HAS_BASE_MAP',
+    '  uniform sampler2D uBaseMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_SHADE_MAP',
+    '  uniform sampler2D uShadeMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_NORMAL_MAP',
+    '  uniform sampler2D uNormalMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_EMISSIVE_MAP',
+    '  uniform sampler2D uEmissiveMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_SHADING_SHIFT_MAP',
+    '  uniform sampler2D uShadingShiftMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_MATCAP_MAP',
+    '  uniform sampler2D uMatcapMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_RIM_MAP',
+    '  uniform sampler2D uRimMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
+    '  uniform sampler2D uUvAnimMaskMap;',
+    '#endif',
+    '#include <common>',
+    '#include <dithering_pars_fragment>',
+    '#include <color_pars_fragment>',
+    '#include <fog_pars_fragment>',
+    '#include <bsdfs>',
+    '#include <lights_pars_begin>',
+    '#include <normal_pars_fragment>',
+    '#include <shadowmap_pars_fragment>',
+    '#include <logdepthbuf_pars_fragment>',
+    '#include <clipping_planes_pars_fragment>',
+    '#ifdef MTOON_HAS_NORMAL_MAP',
+    'mat3 mtoonGetTangentFrame( vec3 eyePos, vec3 surfNorm, vec2 texUv ) {',
+    '  vec3 q0 = dFdx( eyePos );',
+    '  vec3 q1 = dFdy( eyePos );',
+    '  vec2 st0 = dFdx( texUv );',
+    '  vec2 st1 = dFdy( texUv );',
+    '  vec3 N = surfNorm;',
+    '  vec3 q1perp = cross( q1, N );',
+    '  vec3 q0perp = cross( N, q0 );',
+    '  vec3 T = q1perp * st0.x + q0perp * st1.x;',
+    '  vec3 B = q1perp * st0.y + q0perp * st1.y;',
+    '  float det = max( dot( T, T ), dot( B, B ) );',
+    '  float sc = ( det == 0.0 ) ? 0.0 : inversesqrt( det );',
+    '  return mat3( T * sc, B * sc, N );',
+    '}',
+    '#endif',
+    'float mtoonCalcShading( float dotNL, float shadowAtten, float shift ) {',
+    '  float halfWidth = 1.0 - uShadingToonyFactor;',
+    '  float s = clamp( ( dotNL + shift + halfWidth ) / max( 2.0 * halfWidth, 1e-5 ), 0.0, 1.0 );',
+    '  return s * shadowAtten;',
+    '}',
+    'void mtoonAccumulateDirect( IncidentLight dLight, float shadowAtten, vec3 n, vec3 litCol, vec3 shadeCol, float shift, inout vec3 directAcc, inout vec3 totalIrr ) {',
+    '  if ( !dLight.visible ) return;',
+    '  float luma = dot( dLight.color, vec3( 0.2126, 0.7152, 0.0722 ) );',
+    '  vec3 lCol = mix( dLight.color, vec3( luma ), uLightColorAttenuation );',
+    '  float dotNL = dot( n, dLight.direction );',
+    '  float shading = mtoonCalcShading( dotNL, shadowAtten, shift );',
+    '  vec3 irr = lCol * RECIPROCAL_PI;',
+    '  directAcc += mix( shadeCol, litCol, shading ) * irr;',
+    '  totalIrr += irr;',
+    '}',
+    'void main() {',
+    '  vec2 mtoonUv = ( uUvTransform * vec3( vMtoonUv, 1.0 ) ).xy;',
+    '  #ifdef MTOON_USE_UV_ANIM',
+    '    float uvAnimMask = 1.0;',
+    '    #ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
+    '      uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
+    '    #endif',
+    '    float uvPhase = uUvAnimPhase * uvAnimMask;',
+    '    float rotAng = uUvAnimRotation * uvPhase;',
+    '    float cRot = cos( rotAng );',
+    '    float sRot = sin( rotAng );',
+    '    vec2 cUv = mtoonUv - vec2( 0.5 );',
+    '    mtoonUv = vec2( cRot * cUv.x - sRot * cUv.y, sRot * cUv.x + cRot * cUv.y ) + vec2( 0.5 );',
+    '    mtoonUv += uUvAnimScroll * uvPhase;',
+    '  #endif',
+    '  vec4 diffuseColor = uBaseColorFactor;',
+    '  #ifdef MTOON_HAS_BASE_MAP',
+    '    diffuseColor *= texture2D( uBaseMap, mtoonUv );',
+    '  #endif',
+    '  #include <color_fragment>',
+    '  #include <clipping_planes_fragment>',
+    '  #ifdef MTOON_ALPHA_MASK',
+    '    if ( diffuseColor.a < uAlphaCutoff ) discard;',
+    '    diffuseColor.a = 1.0;',
+    '  #endif',
+    '  #ifdef MTOON_ALPHA_OPAQUE',
+    '    diffuseColor.a = 1.0;',
+    '  #endif',
+    '  #include <logdepthbuf_fragment>',
+    '  vec3 litColor = diffuseColor.rgb;',
+    '  vec3 shadeColor = uShadeColorFactor;',
+    '  #ifdef MTOON_HAS_SHADE_MAP',
+    '    shadeColor *= texture2D( uShadeMap, mtoonUv ).rgb;',
+    '  #endif',
+    '  #ifdef USE_COLOR',
+    '    shadeColor *= vColor.rgb;',
+    '  #endif',
+    '  #include <normal_fragment_begin>',
+    '  #ifdef MTOON_HAS_NORMAL_MAP',
+    '    vec3 mapN = texture2D( uNormalMap, mtoonUv ).xyz * 2.0 - 1.0;',
+    '    mapN.xy *= uNormalScale;',
+    '    #ifdef USE_TANGENT',
+    '      mat3 mtoonTbn = mat3( normalize( vTangent ), normalize( vBitangent ), normal );',
+    '    #else',
+    '      mat3 mtoonTbn = mtoonGetTangentFrame( - vViewPosition, normal, mtoonUv );',
+    '    #endif',
+    '    #if defined( DOUBLE_SIDED ) && ! defined( FLAT_SHADED )',
+    '      mtoonTbn[0] *= faceDirection;',
+    '      mtoonTbn[1] *= faceDirection;',
+    '    #endif',
+    '    normal = normalize( mtoonTbn * mapN );',
+    '  #endif',
+    '  float shadingShift = uShadingShiftFactor;',
+    '  #ifdef MTOON_HAS_SHADING_SHIFT_MAP',
+    '    shadingShift += texture2D( uShadingShiftMap, mtoonUv ).r * uShadingShiftTextureScale;',
+    '  #endif',
+    '  vec3 geometryPosition = - vViewPosition;',
+    '  vec3 viewDir = ( isOrthographic ) ? vec3( 0.0, 0.0, 1.0 ) : normalize( vViewPosition );',
+    '  vec3 directLighting = vec3( 0.0 );',
+    '  vec3 totalLightIrradiance = vec3( 0.0 );',
+    '  IncidentLight directLight;',
+    '  #if NUM_DIR_LIGHTS > 0',
+    '    DirectionalLight directionalLight;',
+    '    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0',
+    '      DirectionalLightShadow directionalLightShadow;',
+    '    #endif',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {',
+    '      directionalLight = directionalLights[ i ];',
+    '      getDirectionalLightInfo( directionalLight, directLight );',
+    '      float dirShadow = 1.0;',
+    '      #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )',
+    '        directionalLightShadow = directionalLightShadows[ i ];',
+    '        dirShadow = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
+    '      #endif',
+    '      mtoonAccumulateDirect( directLight, dirShadow, normal, litColor, shadeColor, shadingShift, directLighting, totalLightIrradiance );',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  #if NUM_POINT_LIGHTS > 0',
+    '    PointLight pointLight;',
+    '    #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0',
+    '      PointLightShadow pointLightShadow;',
+    '    #endif',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {',
+    '      pointLight = pointLights[ i ];',
+    '      getPointLightInfo( pointLight, geometryPosition, directLight );',
+    '      float ptShadow = 1.0;',
+    '      #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS ) && ( defined( SHADOWMAP_TYPE_PCF ) || defined( SHADOWMAP_TYPE_BASIC ) )',
+    '        pointLightShadow = pointLightShadows[ i ];',
+    '        ptShadow = ( directLight.visible && receiveShadow ) ? getPointShadow( pointShadowMap[ i ], pointLightShadow.shadowMapSize, pointLightShadow.shadowIntensity, pointLightShadow.shadowBias, pointLightShadow.shadowRadius, vPointShadowCoord[ i ], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar ) : 1.0;',
+    '      #endif',
+    '      mtoonAccumulateDirect( directLight, ptShadow, normal, litColor, shadeColor, shadingShift, directLighting, totalLightIrradiance );',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  #if NUM_SPOT_LIGHTS > 0',
+    '    SpotLight spotLight;',
+    '    #if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS > 0',
+    '      SpotLightShadow spotLightShadow;',
+    '    #endif',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ ) {',
+    '      spotLight = spotLights[ i ];',
+    '      getSpotLightInfo( spotLight, geometryPosition, directLight );',
+    '      float spShadow = 1.0;',
+    '      #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )',
+    '        spotLightShadow = spotLightShadows[ i ];',
+    '        spShadow = ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1.0;',
+    '      #endif',
+    '      mtoonAccumulateDirect( directLight, spShadow, normal, litColor, shadeColor, shadingShift, directLighting, totalLightIrradiance );',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  vec3 giPos = getAmbientLightIrradiance( ambientLightColor );',
+    '  vec3 giNeg = giPos;',
+    '  #if defined( USE_LIGHT_PROBES )',
+    '    giPos += getLightProbeIrradiance( lightProbe, normal );',
+    '    giNeg += getLightProbeIrradiance( lightProbe, - normal );',
+    '  #endif',
+    '  #if NUM_HEMI_LIGHTS > 0',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {',
+    '      giPos += getHemisphereLightIrradiance( hemisphereLights[ i ], normal );',
+    '      giNeg += getHemisphereLightIrradiance( hemisphereLights[ i ], - normal );',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  vec3 uniformGi = 0.5 * ( giPos + giNeg );',
+    '  vec3 equalizedGi = mix( giPos, uniformGi, uGiEqualizationFactor );',
+    '  vec3 giIrr = equalizedGi * RECIPROCAL_PI;',
+    '  totalLightIrradiance += giIrr;',
+    '  vec3 outgoingLight = directLighting + litColor * giIrr;',
+    '  float rimNdotV = clamp( 1.0 - dot( normal, viewDir ) + uParametricRimLiftFactor, 0.0, 1.0 );',
+    '  vec3 rim = pow( rimNdotV, max( uParametricRimFresnelPowerFactor, 1e-4 ) ) * uParametricRimColorFactor;',
+    '  #ifdef MTOON_HAS_MATCAP_MAP',
+    '    vec3 mcX = cross( vec3( 0.0, 1.0, 0.0 ), viewDir );',
+    '    float mcXLen = length( mcX );',
+    '    mcX = mcXLen > 1e-4 ? mcX / mcXLen : vec3( 1.0, 0.0, 0.0 );',
+    '    vec3 mcY = cross( viewDir, mcX );',
+    '    vec2 mcUv = vec2( dot( mcX, normal ), - dot( mcY, normal ) ) * 0.495 + 0.5;',
+    '    rim += texture2D( uMatcapMap, mcUv ).rgb * uMatcapFactor;',
+    '  #endif',
+    '  #ifdef MTOON_HAS_RIM_MAP',
+    '    rim *= texture2D( uRimMap, mtoonUv ).rgb;',
+    '  #endif',
+    '  vec3 rimLighting = mix( vec3( 1.0 ), totalLightIrradiance, uRimLightingMixFactor );',
+    '  outgoingLight += rim * rimLighting;',
+    '  vec3 emissive = uEmissiveFactor;',
+    '  #ifdef MTOON_HAS_EMISSIVE_MAP',
+    '    emissive *= texture2D( uEmissiveMap, mtoonUv ).rgb;',
+    '  #endif',
+    '  outgoingLight += emissive;',
+    '  gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '  #include <fog_fragment>',
+    '  #include <premultiplied_alpha_fragment>',
+    '  #include <dithering_fragment>',
+    '}'
+  ].join('\n');
+
+  const MTOON_OUTLINE_VERTEX_SHADER = [
+    'varying vec3 vViewPosition;',
+    'varying vec3 vOutlineNormal;',
+    'varying vec2 vMtoonUv;',
+    'uniform float uOutlineWidthFactor;',
+    'uniform mat3 uUvTransform;',
+    '#ifdef MTOON_HAS_OUTLINE_WIDTH_MAP',
+    '  uniform sampler2D uOutlineWidthMap;',
+    '#endif',
+    '#include <common>',
+    '#include <uv_pars_vertex>',
+    '#include <color_pars_vertex>',
+    '#include <fog_pars_vertex>',
+    '#include <normal_pars_vertex>',
+    '#include <morphtarget_pars_vertex>',
+    '#include <skinning_pars_vertex>',
+    '#include <logdepthbuf_pars_vertex>',
+    '#include <clipping_planes_pars_vertex>',
+    'void main() {',
+    '  #include <uv_vertex>',
+    '  vMtoonUv = uv;',
+    '  #include <color_vertex>',
+    '  #include <morphcolor_vertex>',
+    '  #include <beginnormal_vertex>',
+    '  #include <morphnormal_vertex>',
+    '  #include <skinbase_vertex>',
+    '  #include <skinnormal_vertex>',
+    '  vec3 rawOutlineViewNormal = normalMatrix * objectNormal;',
+    '  float ovLen = length( rawOutlineViewNormal );',
+    '  vec3 outlineViewNormal = ovLen > 1e-5 ? rawOutlineViewNormal / ovLen : vec3( 0.0, 0.0, 1.0 );',
+    '  vOutlineNormal = outlineViewNormal;',
+    '  #include <defaultnormal_vertex>',
+    '  #include <normal_vertex>',
+    '  #include <begin_vertex>',
+    '  #include <morphtarget_vertex>',
+    '  #include <skinning_vertex>',
+    '  float widthMask = 1.0;',
+    '  #ifdef MTOON_HAS_OUTLINE_WIDTH_MAP',
+    '    vec2 owUv = ( uUvTransform * vec3( uv, 1.0 ) ).xy;',
+    '    widthMask = texture2D( uOutlineWidthMap, owUv ).g;',
+    '  #endif',
+    '  float outlineWidth = uOutlineWidthFactor * widthMask;',
+    '  #ifdef MTOON_OUTLINE_WORLD',
+    '    float onLen = length( objectNormal );',
+    '    vec3 safeObjNormal = onLen > 1e-5 ? objectNormal / onLen : vec3( 0.0, 1.0, 0.0 );',
+    '    transformed += safeObjNormal * outlineWidth;',
+    '  #endif',
+    '  #include <project_vertex>',
+    '  #ifdef MTOON_OUTLINE_SCREEN',
+    '    vec3 clipNorm = mat3( projectionMatrix ) * outlineViewNormal;',
+    '    float cnLen = length( clipNorm.xy );',
+    '    vec2 screenDir = cnLen > 1e-5 ? clipNorm.xy / cnLen : vec2( 0.0 );',
+    '    float aspect = projectionMatrix[ 1 ][ 1 ] / max( abs( projectionMatrix[ 0 ][ 0 ] ), 1e-5 );',
+    '    screenDir.x /= max( aspect, 1e-5 );',
+    '    gl_Position.xy += screenDir * ( outlineWidth * 2.0 * gl_Position.w );',
+    '  #endif',
+    '  #include <logdepthbuf_vertex>',
+    '  #include <clipping_planes_vertex>',
+    '  vViewPosition = - mvPosition.xyz;',
+    '  #include <fog_vertex>',
+    '}'
+  ].join('\n');
+
+  const MTOON_OUTLINE_FRAGMENT_SHADER = [
+    'varying vec3 vViewPosition;',
+    'varying vec3 vOutlineNormal;',
+    'varying vec2 vMtoonUv;',
+    'uniform vec4 uBaseColorFactor;',
+    'uniform vec3 uOutlineColorFactor;',
+    'uniform float uOutlineLightingMixFactor;',
+    'uniform float uGiEqualizationFactor;',
+    'uniform float uLightColorAttenuation;',
+    'uniform float uAlphaCutoff;',
+    'uniform mat3 uUvTransform;',
+    'uniform float uUvAnimPhase;',
+    'uniform vec2 uUvAnimScroll;',
+    'uniform float uUvAnimRotation;',
+    '#ifdef MTOON_HAS_BASE_MAP',
+    '  uniform sampler2D uBaseMap;',
+    '#endif',
+    '#ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
+    '  uniform sampler2D uUvAnimMaskMap;',
+    '#endif',
+    '#include <common>',
+    '#include <dithering_pars_fragment>',
+    '#include <color_pars_fragment>',
+    '#include <fog_pars_fragment>',
+    '#include <bsdfs>',
+    '#include <lights_pars_begin>',
+    '#include <logdepthbuf_pars_fragment>',
+    '#include <clipping_planes_pars_fragment>',
+    'void main() {',
+    '  vec2 mtoonUv = ( uUvTransform * vec3( vMtoonUv, 1.0 ) ).xy;',
+    '  #ifdef MTOON_USE_UV_ANIM',
+    '    float uvAnimMask = 1.0;',
+    '    #ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
+    '      uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
+    '    #endif',
+    '    float uvPhase = uUvAnimPhase * uvAnimMask;',
+    '    float rotAng = uUvAnimRotation * uvPhase;',
+    '    float cRot = cos( rotAng );',
+    '    float sRot = sin( rotAng );',
+    '    vec2 cUv = mtoonUv - vec2( 0.5 );',
+    '    mtoonUv = vec2( cRot * cUv.x - sRot * cUv.y, sRot * cUv.x + cRot * cUv.y ) + vec2( 0.5 );',
+    '    mtoonUv += uUvAnimScroll * uvPhase;',
+    '  #endif',
+    '  vec4 diffuseColor = uBaseColorFactor;',
+    '  #ifdef MTOON_HAS_BASE_MAP',
+    '    diffuseColor *= texture2D( uBaseMap, mtoonUv );',
+    '  #endif',
+    '  #include <color_fragment>',
+    '  #include <clipping_planes_fragment>',
+    '  #ifdef MTOON_ALPHA_MASK',
+    '    if ( diffuseColor.a < uAlphaCutoff ) discard;',
+    '    diffuseColor.a = 1.0;',
+    '  #endif',
+    '  #ifdef MTOON_ALPHA_OPAQUE',
+    '    diffuseColor.a = 1.0;',
+    '  #endif',
+    '  #include <logdepthbuf_fragment>',
+    '  vec3 outN = normalize( vOutlineNormal );',
+    '  vec3 geometryPosition = - vViewPosition;',
+    '  vec3 totalLightIrradiance = vec3( 0.0 );',
+    '  IncidentLight directLight;',
+    '  #if NUM_DIR_LIGHTS > 0',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {',
+    '      getDirectionalLightInfo( directionalLights[ i ], directLight );',
+    '      if ( directLight.visible ) {',
+    '        float luma = dot( directLight.color, vec3( 0.2126, 0.7152, 0.0722 ) );',
+    '        totalLightIrradiance += mix( directLight.color, vec3( luma ), uLightColorAttenuation ) * RECIPROCAL_PI;',
+    '      }',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  #if NUM_POINT_LIGHTS > 0',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {',
+    '      getPointLightInfo( pointLights[ i ], geometryPosition, directLight );',
+    '      if ( directLight.visible ) {',
+    '        float luma = dot( directLight.color, vec3( 0.2126, 0.7152, 0.0722 ) );',
+    '        totalLightIrradiance += mix( directLight.color, vec3( luma ), uLightColorAttenuation ) * RECIPROCAL_PI;',
+    '      }',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  #if NUM_SPOT_LIGHTS > 0',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ ) {',
+    '      getSpotLightInfo( spotLights[ i ], geometryPosition, directLight );',
+    '      if ( directLight.visible ) {',
+    '        float luma = dot( directLight.color, vec3( 0.2126, 0.7152, 0.0722 ) );',
+    '        totalLightIrradiance += mix( directLight.color, vec3( luma ), uLightColorAttenuation ) * RECIPROCAL_PI;',
+    '      }',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  vec3 giPos = getAmbientLightIrradiance( ambientLightColor );',
+    '  vec3 giNeg = giPos;',
+    '  #if defined( USE_LIGHT_PROBES )',
+    '    giPos += getLightProbeIrradiance( lightProbe, outN );',
+    '    giNeg += getLightProbeIrradiance( lightProbe, - outN );',
+    '  #endif',
+    '  #if NUM_HEMI_LIGHTS > 0',
+    '    #pragma unroll_loop_start',
+    '    for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {',
+    '      giPos += getHemisphereLightIrradiance( hemisphereLights[ i ], outN );',
+    '      giNeg += getHemisphereLightIrradiance( hemisphereLights[ i ], - outN );',
+    '    }',
+    '    #pragma unroll_loop_end',
+    '  #endif',
+    '  vec3 equalizedGi = mix( giPos, 0.5 * ( giPos + giNeg ), uGiEqualizationFactor );',
+    '  totalLightIrradiance += equalizedGi * RECIPROCAL_PI;',
+    '  vec3 litFactor = mix( vec3( 1.0 ), totalLightIrradiance, uOutlineLightingMixFactor );',
+    '  vec3 outgoingLight = uOutlineColorFactor * litFactor;',
+    '  gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '  #include <fog_fragment>',
+    '  #include <premultiplied_alpha_fragment>',
+    '  #include <dithering_fragment>',
+    '}'
+  ].join('\n');
+
+  function computeMToonRenderOrder(def) {
+    if (def.alphaMode === 'BLEND') {
+      return (def.transparentWithZWrite ? 10 : 20) + def.renderQueueOffsetNumber;
+    }
+    return def.renderQueueOffsetNumber;
+  }
+
+  function hasMToonUvAnim(def) {
+    return Math.abs(def.uvAnimationScrollXSpeedFactor) > 1e-6 ||
+      Math.abs(def.uvAnimationScrollYSpeedFactor) > 1e-6 ||
+      Math.abs(def.uvAnimationRotationSpeedFactor) > 1e-6;
+  }
+
+  function buildMToonSurfaceMaterial(THREE, def, resolvedTextures, origMat) {
+    const srgb = resolvedTextures.srgb || {};
+    const linear = resolvedTextures.linear || {};
+    const baseMap = def.baseColorTexture ? srgb[def.baseColorTexture.index] || null : null;
+    const shadeMap = def.shadeMultiplyTexture ? srgb[def.shadeMultiplyTexture.index] || null : null;
+    const normalMap = def.normalTexture ? linear[def.normalTexture.index] || null : null;
+    const emissiveMap = def.emissiveTexture ? srgb[def.emissiveTexture.index] || null : null;
+    const shiftMap = def.shadingShiftTexture ? linear[def.shadingShiftTexture.index] || null : null;
+    const matcapMap = def.matcapTexture ? srgb[def.matcapTexture.index] || null : null;
+    const rimMap = def.rimMultiplyTexture ? srgb[def.rimMultiplyTexture.index] || null : null;
+    const uvMaskMap = def.uvAnimationMaskTexture ? linear[def.uvAnimationMaskTexture.index] || null : null;
+    const uvAnim = hasMToonUvAnim(def);
+
+    const defines = {};
+    if (baseMap) defines.MTOON_HAS_BASE_MAP = 1;
+    if (shadeMap) defines.MTOON_HAS_SHADE_MAP = 1;
+    if (normalMap) defines.MTOON_HAS_NORMAL_MAP = 1;
+    if (emissiveMap) defines.MTOON_HAS_EMISSIVE_MAP = 1;
+    if (shiftMap) defines.MTOON_HAS_SHADING_SHIFT_MAP = 1;
+    if (matcapMap) defines.MTOON_HAS_MATCAP_MAP = 1;
+    if (rimMap) defines.MTOON_HAS_RIM_MAP = 1;
+    if (uvAnim) {
+      defines.MTOON_USE_UV_ANIM = 1;
+      if (uvMaskMap) defines.MTOON_HAS_UV_ANIM_MASK_MAP = 1;
+    }
+    if (def.alphaMode === 'MASK') defines.MTOON_ALPHA_MASK = 1;
+    else if (def.alphaMode === 'OPAQUE') defines.MTOON_ALPHA_OPAQUE = 1;
+
+    const uniforms = THREE.UniformsUtils.merge([
+      THREE.UniformsLib.lights,
+      THREE.UniformsLib.fog,
+      {
+        uBaseColorFactor: { value: new THREE.Vector4(def.baseColorFactor[0], def.baseColorFactor[1], def.baseColorFactor[2], def.baseColorFactor[3]) },
+        uShadeColorFactor: { value: new THREE.Vector3(def.shadeColorFactor[0], def.shadeColorFactor[1], def.shadeColorFactor[2]) },
+        uEmissiveFactor: { value: new THREE.Vector3(def.emissiveFactor[0], def.emissiveFactor[1], def.emissiveFactor[2]) },
+        uMatcapFactor: { value: new THREE.Vector3(def.matcapFactor[0], def.matcapFactor[1], def.matcapFactor[2]) },
+        uParametricRimColorFactor: { value: new THREE.Vector3(def.parametricRimColorFactor[0], def.parametricRimColorFactor[1], def.parametricRimColorFactor[2]) },
+        uParametricRimFresnelPowerFactor: { value: def.parametricRimFresnelPowerFactor },
+        uParametricRimLiftFactor: { value: def.parametricRimLiftFactor },
+        uRimLightingMixFactor: { value: def.rimLightingMixFactor },
+        uShadingShiftFactor: { value: def.shadingShiftFactor },
+        uShadingShiftTextureScale: { value: def.shadingShiftTextureScale },
+        uShadingToonyFactor: { value: def.shadingToonyFactor },
+        uGiEqualizationFactor: { value: def.giEqualizationFactor },
+        uLightColorAttenuation: { value: def.lightColorAttenuation },
+        uAlphaCutoff: { value: def.alphaCutoff },
+        uNormalScale: { value: new THREE.Vector2(def.normalScale, def.normalScale) },
+        uUvTransform: { value: buildMToonUvMatrix(THREE, def.uvTransform) },
+        uUvAnimPhase: { value: 0 },
+        uUvAnimScroll: { value: new THREE.Vector2(def.uvAnimationScrollXSpeedFactor, def.uvAnimationScrollYSpeedFactor) },
+        uUvAnimRotation: { value: def.uvAnimationRotationSpeedFactor },
+        uBaseMap: { value: baseMap },
+        uShadeMap: { value: shadeMap },
+        uNormalMap: { value: normalMap },
+        uEmissiveMap: { value: emissiveMap },
+        uShadingShiftMap: { value: shiftMap },
+        uMatcapMap: { value: matcapMap },
+        uRimMap: { value: rimMap },
+        uUvAnimMaskMap: { value: uvMaskMap }
+      }
+    ]);
+
+    const side = def.cullMode === 'none'
+      ? THREE.DoubleSide
+      : (def.cullMode === 'front' ? THREE.BackSide : THREE.FrontSide);
+    const transparent = def.alphaMode === 'BLEND';
+    const depthWrite = !transparent || Boolean(def.transparentWithZWrite);
+
+    const mat = new THREE.ShaderMaterial({
+      name: origMat && origMat.name ? origMat.name : 'MToonMaterial',
+      uniforms,
+      defines,
+      vertexShader: MTOON_SURFACE_VERTEX_SHADER,
+      fragmentShader: MTOON_SURFACE_FRAGMENT_SHADER,
+      lights: true,
+      fog: true,
+      clipping: true,
+      toneMapped: true,
+      side,
+      transparent,
+      depthWrite,
+      vertexColors: Boolean(origMat && origMat.vertexColors)
+    });
+
+    mat.userData.awMToon = {
+      def,
+      isOutline: false,
+      hasUvAnim: uvAnim,
+      renderOrder: computeMToonRenderOrder(def)
+    };
+    return mat;
+  }
+
+  function buildMToonOutlineMaterial(THREE, def, resolvedTextures, origMat) {
+    if (def.outlineWidthMode === 'none' || def.outlineWidthFactor <= 0) return null;
+    const srgb = resolvedTextures.srgb || {};
+    const linear = resolvedTextures.linear || {};
+    const baseMap = def.baseColorTexture ? srgb[def.baseColorTexture.index] || null : null;
+    const widthMap = def.outlineWidthMultiplyTexture ? linear[def.outlineWidthMultiplyTexture.index] || null : null;
+    const uvMaskMap = def.uvAnimationMaskTexture ? linear[def.uvAnimationMaskTexture.index] || null : null;
+    const uvAnim = hasMToonUvAnim(def);
+
+    const defines = {};
+    if (def.outlineWidthMode === 'screenCoordinates') defines.MTOON_OUTLINE_SCREEN = 1;
+    else defines.MTOON_OUTLINE_WORLD = 1;
+    if (widthMap) defines.MTOON_HAS_OUTLINE_WIDTH_MAP = 1;
+    if (baseMap && def.alphaMode !== 'OPAQUE') defines.MTOON_HAS_BASE_MAP = 1;
+    if (uvAnim && def.alphaMode !== 'OPAQUE') {
+      defines.MTOON_USE_UV_ANIM = 1;
+      if (uvMaskMap) defines.MTOON_HAS_UV_ANIM_MASK_MAP = 1;
+    }
+    if (def.alphaMode === 'MASK') defines.MTOON_ALPHA_MASK = 1;
+    else if (def.alphaMode === 'OPAQUE') defines.MTOON_ALPHA_OPAQUE = 1;
+
+    const uniforms = THREE.UniformsUtils.merge([
+      THREE.UniformsLib.lights,
+      THREE.UniformsLib.fog,
+      {
+        uBaseColorFactor: { value: new THREE.Vector4(def.baseColorFactor[0], def.baseColorFactor[1], def.baseColorFactor[2], def.baseColorFactor[3]) },
+        uOutlineColorFactor: { value: new THREE.Vector3(def.outlineColorFactor[0], def.outlineColorFactor[1], def.outlineColorFactor[2]) },
+        uOutlineWidthFactor: { value: def.outlineWidthFactor },
+        uOutlineLightingMixFactor: { value: def.outlineLightingMixFactor },
+        uGiEqualizationFactor: { value: def.giEqualizationFactor },
+        uLightColorAttenuation: { value: def.lightColorAttenuation },
+        uAlphaCutoff: { value: def.alphaCutoff },
+        uUvTransform: { value: buildMToonUvMatrix(THREE, def.uvTransform) },
+        uUvAnimPhase: { value: 0 },
+        uUvAnimScroll: { value: new THREE.Vector2(def.uvAnimationScrollXSpeedFactor, def.uvAnimationScrollYSpeedFactor) },
+        uUvAnimRotation: { value: def.uvAnimationRotationSpeedFactor },
+        uBaseMap: { value: baseMap },
+        uOutlineWidthMap: { value: widthMap },
+        uUvAnimMaskMap: { value: uvMaskMap }
+      }
+    ]);
+
+    const transparent = def.alphaMode === 'BLEND';
+    const depthWrite = !transparent || Boolean(def.transparentWithZWrite);
+
+    const mat = new THREE.ShaderMaterial({
+      name: (origMat && origMat.name ? origMat.name : 'MToonMaterial') + '_outline',
+      uniforms,
+      defines,
+      vertexShader: MTOON_OUTLINE_VERTEX_SHADER,
+      fragmentShader: MTOON_OUTLINE_FRAGMENT_SHADER,
+      lights: true,
+      fog: true,
+      clipping: true,
+      toneMapped: true,
+      side: THREE.BackSide,
+      transparent,
+      depthWrite,
+      vertexColors: Boolean(origMat && origMat.vertexColors)
+    });
+
+    mat.userData.awMToon = {
+      def,
+      isOutline: true,
+      hasUvAnim: uvAnim && def.alphaMode !== 'OPAQUE',
+      renderOrder: computeMToonRenderOrder(def)
+    };
+    return mat;
+  }
+
+  function applyMToonMaterialsToModel(THREE, modelRoot, gltf, parsedMToon, resolvedTextures) {
+    if (!modelRoot || !parsedMToon || parsedMToon.count === 0) return null;
+    const associations = gltf && gltf.parser && gltf.parser.associations ? gltf.parser.associations : null;
+    const surfaceByOrig = new Map();
+    const outlineBySurface = new Map();
+    const surfaceMaterials = [];
+    const uvAnimMaterials = [];
+    const replacedOriginals = new Set();
+
+    function upgradeMaterial(origMat) {
+      if (!origMat) return origMat;
+      if (surfaceByOrig.has(origMat)) return surfaceByOrig.get(origMat);
+      let matIdx = -1;
+      if (associations && typeof associations.get === 'function') {
+        const assoc = associations.get(origMat);
+        if (assoc && typeof assoc.materials === 'number') {
+          matIdx = assoc.materials;
+        }
+      }
+      const def = matIdx >= 0 ? parsedMToon.materials[matIdx] : null;
+      if (!def) {
+        surfaceByOrig.set(origMat, origMat);
+        return origMat;
+      }
+      const surfMat = buildMToonSurfaceMaterial(THREE, def, resolvedTextures, origMat);
+      const outMat = buildMToonOutlineMaterial(THREE, def, resolvedTextures, origMat);
+      surfaceByOrig.set(origMat, surfMat);
+      surfaceMaterials.push(surfMat);
+      if (surfMat.userData.awMToon.hasUvAnim) uvAnimMaterials.push(surfMat);
+      if (outMat) {
+        outlineBySurface.set(surfMat, outMat);
+        if (outMat.userData.awMToon.hasUvAnim) uvAnimMaterials.push(outMat);
+      }
+      replacedOriginals.add(origMat);
+      return surfMat;
+    }
+
+    modelRoot.traverse(function (obj) {
+      if (!obj.isMesh || !obj.material) return;
+      if (Array.isArray(obj.material)) {
+        let minOrder = 0;
+        let hasOrder = false;
+        const nextArr = obj.material.map(function (m) {
+          const upgraded = upgradeMaterial(m);
+          if (upgraded && upgraded.userData && upgraded.userData.awMToon) {
+            const ord = upgraded.userData.awMToon.renderOrder;
+            if (!hasOrder || ord < minOrder) {
+              minOrder = ord;
+              hasOrder = true;
+            }
+          }
+          return upgraded;
+        });
+        obj.material = nextArr;
+        if (hasOrder) obj.renderOrder = minOrder;
+      } else {
+        const upgraded = upgradeMaterial(obj.material);
+        obj.material = upgraded;
+        if (upgraded && upgraded.userData && upgraded.userData.awMToon) {
+          obj.renderOrder = upgraded.userData.awMToon.renderOrder;
+        }
+      }
+    });
+
+    replacedOriginals.forEach(function (oldMat) {
+      if (oldMat && typeof oldMat.dispose === 'function') oldMat.dispose();
+    });
+
+    if (surfaceMaterials.length === 0) return null;
+    return {
+      materials: surfaceMaterials,
+      surfaceByOrig,
+      outlineBySurface,
+      outlineByMesh: new Map(),
+      outlineMeshes: [],
+      uvAnimMaterials,
+      uvTime: 0
+    };
+  }
+
+  function remapMaterialMapsForMToon(materialMap, materialNameMap, mtoonRuntime) {
+    if (!mtoonRuntime || !mtoonRuntime.surfaceByOrig) return;
+    const map = mtoonRuntime.surfaceByOrig;
+    if (materialMap && typeof materialMap === 'object') {
+      const idxKeys = Object.keys(materialMap);
+      for (let i = 0; i < idxKeys.length; i++) {
+        const k = idxKeys[i];
+        const entry = materialMap[k];
+        if (Array.isArray(entry)) {
+          materialMap[k] = entry.map(function (m) { return map.get(m) || m; });
+        } else if (entry && map.has(entry)) {
+          materialMap[k] = map.get(entry);
+        }
+      }
+    }
+    if (materialNameMap && typeof materialNameMap === 'object') {
+      const nameKeys = Object.keys(materialNameMap);
+      for (let j = 0; j < nameKeys.length; j++) {
+        const nk = nameKeys[j];
+        const arr = materialNameMap[nk];
+        if (Array.isArray(arr)) {
+          const next = [];
+          for (let a = 0; a < arr.length; a++) {
+            const mapped = map.get(arr[a]) || arr[a];
+            if (mapped && next.indexOf(mapped) === -1) next.push(mapped);
+          }
+          materialNameMap[nk] = next;
+        }
+      }
+    }
+  }
+
+  function attachMToonOutlinesToModel(THREE, modelRoot, mtoonRuntime, fpState) {
+    if (!modelRoot || !mtoonRuntime || !mtoonRuntime.outlineBySurface || mtoonRuntime.outlineBySurface.size === 0) {
+      return;
+    }
+    const headSet = fpState && Array.isArray(fpState.headMeshes) ? new Set(fpState.headMeshes) : null;
+    const fpSet = fpState && Array.isArray(fpState.fpOnlyMeshes) ? new Set(fpState.fpOnlyMeshes) : null;
+    const sourceMeshes = [];
+    modelRoot.traverse(function (obj) {
+      if (obj.isMesh && !obj.userData.awMToonOutline) sourceMeshes.push(obj);
+    });
+
+    for (let i = 0; i < sourceMeshes.length; i++) {
+      const mesh = sourceMeshes[i];
+      if (!mesh.parent || !mesh.geometry || !mesh.material) continue;
+      let outlineMat = null;
+      if (Array.isArray(mesh.material)) {
+        let anyOutline = false;
+        const arr = mesh.material.map(function (m) {
+          const om = mtoonRuntime.outlineBySurface.get(m) || null;
+          if (om) anyOutline = true;
+          return om;
+        });
+        if (anyOutline) {
+          const fallbackMat = arr.find(function (x) { return Boolean(x); });
+          outlineMat = arr.map(function (x) { return x || fallbackMat; });
+        }
+      } else {
+        outlineMat = mtoonRuntime.outlineBySurface.get(mesh.material) || null;
+      }
+      if (!outlineMat) continue;
+
+      let outlineMesh;
+      if (mesh.isSkinnedMesh && mesh.skeleton) {
+        outlineMesh = new THREE.SkinnedMesh(mesh.geometry, outlineMat);
+        outlineMesh.bind(mesh.skeleton, mesh.bindMatrix);
+      } else {
+        outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+      }
+      outlineMesh.name = (mesh.name || 'mesh') + '_mtoonOutline';
+      outlineMesh.position.copy(mesh.position);
+      outlineMesh.quaternion.copy(mesh.quaternion);
+      outlineMesh.scale.copy(mesh.scale);
+      outlineMesh.frustumCulled = false;
+      outlineMesh.castShadow = false;
+      outlineMesh.receiveShadow = false;
+      outlineMesh.renderOrder = mesh.renderOrder;
+      outlineMesh.layers.mask = mesh.layers.mask;
+      if (mesh.morphTargetInfluences) {
+        outlineMesh.morphTargetInfluences = mesh.morphTargetInfluences;
+        outlineMesh.morphTargetDictionary = mesh.morphTargetDictionary;
+      }
+      outlineMesh.userData.awMToonOutline = true;
+      mesh.parent.add(outlineMesh);
+      outlineMesh.userData.awMToonSourceMesh = mesh;
+      if (mtoonRuntime.outlineByMesh) mtoonRuntime.outlineByMesh.set(mesh, outlineMesh);
+      mtoonRuntime.outlineMeshes.push(outlineMesh);
+
+      if (headSet && headSet.has(mesh)) fpState.headMeshes.push(outlineMesh);
+      if (fpSet && fpSet.has(mesh)) fpState.fpOnlyMeshes.push(outlineMesh);
+    }
+  }
+
+  const EXPRESSION_PRESETS = [
+    'happy', 'angry', 'sad', 'relaxed', 'surprised', 'neutral',
+    'aa', 'ih', 'ou', 'ee', 'oh',
+    'blink', 'blinkLeft', 'blinkRight',
+    'lookUp', 'lookDown', 'lookLeft', 'lookRight'
+  ];
+
+  const EXPRESSION_PRESET_SET = {};
+  for (let epi = 0; epi < EXPRESSION_PRESETS.length; epi++) {
+    EXPRESSION_PRESET_SET[EXPRESSION_PRESETS[epi]] = true;
+  }
+
+  const BLINK_EXPRESSION_SET = { blink: true, blinkLeft: true, blinkRight: true };
+  const MOUTH_EXPRESSION_SET = { aa: true, ih: true, ou: true, ee: true, oh: true };
+  const LOOKAT_EXPRESSION_SET = { lookUp: true, lookDown: true, lookLeft: true, lookRight: true };
+
+  const VRM0_PRESET_MAP = {
+    a: 'aa',
+    i: 'ih',
+    u: 'ou',
+    e: 'ee',
+    o: 'oh',
+    joy: 'happy',
+    sorrow: 'sad',
+    fun: 'relaxed',
+    blink_l: 'blinkLeft',
+    blink_r: 'blinkRight',
+    lookup: 'lookUp',
+    lookdown: 'lookDown',
+    lookleft: 'lookLeft',
+    lookright: 'lookRight',
+    blink: 'blink',
+    angry: 'angry',
+    neutral: 'neutral',
+    surprised: 'surprised'
+  };
+
+  const MATERIAL_COLOR_TYPES = {
+    color: true,
+    emissionColor: true,
+    shadeColor: true,
+    matcapColor: true,
+    rimColor: true,
+    outlineColor: true
+  };
+
+  const VRM0_MATERIAL_PROP_MAP = {
+    _Color: { kind: 'color', type: 'color' },
+    _LitColor: { kind: 'color', type: 'color' },
+    _EmissionColor: { kind: 'color', type: 'emissionColor' },
+    _ShadeColor: { kind: 'color', type: 'shadeColor' },
+    _RimColor: { kind: 'color', type: 'rimColor' },
+    _OutlineColor: { kind: 'color', type: 'outlineColor' },
+    _MainTex_ST: { kind: 'tex' },
+    _ShadeTexture_ST: { kind: 'tex' },
+    _EmissionMap_ST: { kind: 'tex' }
+  };
+
+  function normalizeOverrideType(v) {
+    if (v === 'block' || v === 'blend') return v;
+    return 'none';
+  }
+
+  function clamp01(v) {
+    return v < 0 ? 0 : (v > 1 ? 1 : v);
+  }
+
+  function parseColor4(arr) {
+    if (!Array.isArray(arr) || arr.length < 3) return null;
+    const r = Number(arr[0]);
+    const g = Number(arr[1]);
+    const b = Number(arr[2]);
+    const a = arr.length >= 4 ? Number(arr[3]) : 1;
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b) || !Number.isFinite(a)) return null;
+    return [r, g, b, a];
+  }
+
+  function parseVec2Array(arr, fx, fy) {
+    if (!Array.isArray(arr) || arr.length < 2) return [fx, fy];
+    const x = Number(arr[0]);
+    const y = Number(arr[1]);
+    return [Number.isFinite(x) ? x : fx, Number.isFinite(y) ? y : fy];
+  }
+
+  function parseVrm1ExpressionEntry(name, isPreset, raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const morphTargetBinds = [];
+    if (Array.isArray(raw.morphTargetBinds)) {
+      for (let i = 0; i < raw.morphTargetBinds.length; i++) {
+        const b = raw.morphTargetBinds[i];
+        if (!b || typeof b !== 'object') continue;
+        if (typeof b.node !== 'number' || !Number.isInteger(b.node) || b.node < 0) continue;
+        if (typeof b.index !== 'number' || !Number.isInteger(b.index) || b.index < 0) continue;
+        const w = typeof b.weight === 'number' && Number.isFinite(b.weight) ? clamp01(b.weight) : 1;
+        morphTargetBinds.push({ node: b.node, index: b.index, weight: w });
+      }
+    }
+
+    const materialColorBinds = [];
+    if (Array.isArray(raw.materialColorBinds)) {
+      for (let j = 0; j < raw.materialColorBinds.length; j++) {
+        const mc = raw.materialColorBinds[j];
+        if (!mc || typeof mc !== 'object') continue;
+        if (typeof mc.material !== 'number' || !Number.isInteger(mc.material) || mc.material < 0) continue;
+        if (typeof mc.type !== 'string' || !MATERIAL_COLOR_TYPES[mc.type]) continue;
+        const tv = parseColor4(mc.targetValue);
+        if (!tv) continue;
+        materialColorBinds.push({ material: mc.material, type: mc.type, targetValue: tv });
+      }
+    }
+
+    const textureTransformBinds = [];
+    if (Array.isArray(raw.textureTransformBinds)) {
+      for (let k = 0; k < raw.textureTransformBinds.length; k++) {
+        const tt = raw.textureTransformBinds[k];
+        if (!tt || typeof tt !== 'object') continue;
+        if (typeof tt.material !== 'number' || !Number.isInteger(tt.material) || tt.material < 0) continue;
+        textureTransformBinds.push({
+          material: tt.material,
+          scale: parseVec2Array(tt.scale, 1, 1),
+          offset: parseVec2Array(tt.offset, 0, 0)
+        });
+      }
+    }
+
+    return {
+      name,
+      isPreset: Boolean(isPreset),
+      isBinary: Boolean(raw.isBinary),
+      overrideBlink: normalizeOverrideType(raw.overrideBlink),
+      overrideMouth: normalizeOverrideType(raw.overrideMouth),
+      overrideLookAt: normalizeOverrideType(raw.overrideLookAt),
+      morphTargetBinds,
+      materialColorBinds,
+      textureTransformBinds
+    };
+  }
+
+  function parseExpressionsFromGltfJson(json) {
+    if (!json || typeof json !== 'object') return null;
+    const exts = json.extensions || {};
+
+    if (exts.VRMC_vrm && exts.VRMC_vrm.expressions && typeof exts.VRMC_vrm.expressions === 'object') {
+      const exprs = exts.VRMC_vrm.expressions;
+      const entries = {};
+      const preset = [];
+      const custom = [];
+
+      if (exprs.preset && typeof exprs.preset === 'object') {
+        const pKeys = Object.keys(exprs.preset);
+        for (let i = 0; i < pKeys.length; i++) {
+          const pk = pKeys[i];
+          if (!EXPRESSION_PRESET_SET[pk]) continue;
+          const entry = parseVrm1ExpressionEntry(pk, true, exprs.preset[pk]);
+          if (entry) {
+            entries[pk] = entry;
+            preset.push(pk);
+          }
+        }
+      }
+
+      if (exprs.custom && typeof exprs.custom === 'object') {
+        const cKeys = Object.keys(exprs.custom);
+        for (let j = 0; j < cKeys.length; j++) {
+          const ck = cKeys[j];
+          if (!ck || ck === '__proto__' || ck === 'constructor' || ck === 'prototype') continue;
+          if (entries[ck]) continue;
+          const entry = parseVrm1ExpressionEntry(ck, false, exprs.custom[ck]);
+          if (entry) {
+            entries[ck] = entry;
+            custom.push(ck);
+          }
+        }
+      }
+
+      if (preset.length > 0 || custom.length > 0) {
+        return { format: 'vrm1', entries, preset, custom };
+      }
+    }
+
+    if (exts.VRM && exts.VRM.blendShapeMaster && Array.isArray(exts.VRM.blendShapeMaster.blendShapeGroups)) {
+      const groups = exts.VRM.blendShapeMaster.blendShapeGroups;
+      const entries = {};
+      const preset = [];
+      const custom = [];
+
+      for (let gi = 0; gi < groups.length; gi++) {
+        const g = groups[gi];
+        if (!g || typeof g !== 'object') continue;
+        const rawPreset = typeof g.presetName === 'string' ? g.presetName.trim().toLowerCase() : '';
+        const mappedPreset = VRM0_PRESET_MAP[rawPreset] || null;
+        let name = mappedPreset;
+        let isPreset = Boolean(mappedPreset);
+
+        if (!name) {
+          const rawName = typeof g.name === 'string' ? g.name.trim() : '';
+          if (!rawName || rawName === '__proto__' || rawName === 'constructor' || rawName === 'prototype') continue;
+          const lowerName = rawName.toLowerCase();
+          if (VRM0_PRESET_MAP[lowerName] && !entries[VRM0_PRESET_MAP[lowerName]]) {
+            name = VRM0_PRESET_MAP[lowerName];
+            isPreset = true;
+          } else {
+            name = rawName;
+            isPreset = false;
+          }
+        }
+
+        const morphTargetBinds = [];
+        if (Array.isArray(g.binds)) {
+          for (let bi = 0; bi < g.binds.length; bi++) {
+            const b = g.binds[bi];
+            if (!b || typeof b !== 'object') continue;
+            if (typeof b.mesh !== 'number' || !Number.isInteger(b.mesh) || b.mesh < 0) continue;
+            if (typeof b.index !== 'number' || !Number.isInteger(b.index) || b.index < 0) continue;
+            const rawWeight = typeof b.weight === 'number' && Number.isFinite(b.weight) ? b.weight : 100;
+            const normWeight = clamp01(rawWeight / 100);
+            morphTargetBinds.push({ mesh: b.mesh, index: b.index, weight: normWeight });
+          }
+        }
+
+        const materialColorBinds = [];
+        const textureTransformBinds = [];
+        if (Array.isArray(g.materialValues)) {
+          for (let mi = 0; mi < g.materialValues.length; mi++) {
+            const mv = g.materialValues[mi];
+            if (!mv || typeof mv !== 'object') continue;
+            const prop = typeof mv.propertyName === 'string' ? mv.propertyName : '';
+            const mapped = VRM0_MATERIAL_PROP_MAP[prop];
+            if (!mapped) continue;
+            const tv = parseColor4(mv.targetValue);
+            if (!tv) continue;
+            const matIdx = (typeof mv.material === 'number' && Number.isInteger(mv.material) && mv.material >= 0) ? mv.material : null;
+            const matName = typeof mv.materialName === 'string' && mv.materialName.length > 0 ? mv.materialName : null;
+            if (matIdx === null && !matName) continue;
+
+            if (mapped.kind === 'color') {
+              materialColorBinds.push({
+                material: matIdx,
+                materialName: matName,
+                type: mapped.type,
+                targetValue: tv
+              });
+            } else if (mapped.kind === 'tex') {
+              textureTransformBinds.push({
+                material: matIdx,
+                materialName: matName,
+                scale: [tv[0], tv[1]],
+                offset: [tv[2], tv[3]]
+              });
+            }
+          }
+        }
+
+        if (!entries[name]) {
+          entries[name] = {
+            name,
+            isPreset,
+            isBinary: Boolean(g.isBinary),
+            overrideBlink: 'none',
+            overrideMouth: 'none',
+            overrideLookAt: 'none',
+            morphTargetBinds,
+            materialColorBinds,
+            textureTransformBinds
+          };
+          if (isPreset) preset.push(name);
+          else custom.push(name);
+        }
+      }
+
+      if (preset.length > 0 || custom.length > 0) {
+        return { format: 'vrm0', entries, preset, custom };
+      }
+    }
+
+    return null;
+  }
+
+  function parseVrm1RangeMap(raw, defaultOutScale) {
+    if (!raw || typeof raw !== 'object') {
+      return { inputMaxValue: 90, outputScale: defaultOutScale };
+    }
+    const inMax = (typeof raw.inputMaxValue === 'number' && Number.isFinite(raw.inputMaxValue) && raw.inputMaxValue > 0)
+      ? raw.inputMaxValue
+      : 90;
+    const outScale = (typeof raw.outputScale === 'number' && Number.isFinite(raw.outputScale))
+      ? raw.outputScale
+      : defaultOutScale;
+    return { inputMaxValue: inMax, outputScale: outScale };
+  }
+
+  function parseVrm0RangeMap(raw, defaultOutScale) {
+    if (!raw || typeof raw !== 'object') {
+      return { inputMaxValue: 90, outputScale: defaultOutScale };
+    }
+    const inMax = (typeof raw.xRange === 'number' && Number.isFinite(raw.xRange) && raw.xRange > 0)
+      ? raw.xRange
+      : 90;
+    const outScale = (typeof raw.yRange === 'number' && Number.isFinite(raw.yRange))
+      ? raw.yRange
+      : defaultOutScale;
+    return { inputMaxValue: inMax, outputScale: outScale };
+  }
+
+  function parseLookAtFromGltfJson(json) {
+    if (!json || typeof json !== 'object') return null;
+    const exts = json.extensions || {};
+
+    if (exts.VRMC_vrm && exts.VRMC_vrm.lookAt && typeof exts.VRMC_vrm.lookAt === 'object') {
+      const la = exts.VRMC_vrm.lookAt;
+      const type = la.type === 'expression' ? 'expression' : 'bone';
+      const defaultOut = type === 'expression' ? 1 : 10;
+      const off = parseVec3Array(la.offsetFromHeadBone, 0, 0.06, 0.06);
+      return {
+        format: 'vrm1',
+        type,
+        offsetFromHeadBone: [off.x, off.y, off.z],
+        rangeMapHorizontalInner: parseVrm1RangeMap(la.rangeMapHorizontalInner, defaultOut),
+        rangeMapHorizontalOuter: parseVrm1RangeMap(la.rangeMapHorizontalOuter, defaultOut),
+        rangeMapVerticalDown: parseVrm1RangeMap(la.rangeMapVerticalDown, defaultOut),
+        rangeMapVerticalUp: parseVrm1RangeMap(la.rangeMapVerticalUp, defaultOut)
+      };
+    }
+
+    if (exts.VRM && exts.VRM.firstPerson && typeof exts.VRM.firstPerson === 'object') {
+      const fp = exts.VRM.firstPerson;
+      const rawType = typeof fp.lookAtTypeName === 'string' ? fp.lookAtTypeName.trim().toLowerCase() : 'bone';
+      const type = rawType === 'blendshape' ? 'expression' : 'bone';
+      const defaultOut = type === 'expression' ? 1 : 10;
+      const off0 = fp.firstPersonBoneOffset && typeof fp.firstPersonBoneOffset === 'object' ? fp.firstPersonBoneOffset : null;
+      const ox = off0 && Number.isFinite(Number(off0.x)) ? Number(off0.x) : 0;
+      const oy = off0 && Number.isFinite(Number(off0.y)) ? Number(off0.y) : 0.06;
+      const oz = off0 && Number.isFinite(Number(off0.z)) ? Number(off0.z) : 0;
+      return {
+        format: 'vrm0',
+        type,
+        offsetFromHeadBone: [ox, oy, oz],
+        rangeMapHorizontalInner: parseVrm0RangeMap(fp.lookAtHorizontalInner, defaultOut),
+        rangeMapHorizontalOuter: parseVrm0RangeMap(fp.lookAtHorizontalOuter, defaultOut),
+        rangeMapVerticalDown: parseVrm0RangeMap(fp.lookAtVerticalDown, defaultOut),
+        rangeMapVerticalUp: parseVrm0RangeMap(fp.lookAtVerticalUp, defaultOut)
+      };
+    }
+
+    return null;
+  }
+
+  function mapLookAtRange(angleDeg, rangeMap) {
+    const inMax = rangeMap && rangeMap.inputMaxValue > 1e-3 ? rangeMap.inputMaxValue : 90;
+    const outScale = rangeMap && Number.isFinite(rangeMap.outputScale) ? rangeMap.outputScale : 1;
+    const t = clamp01(Math.abs(angleDeg) / inMax);
+    return t * outScale;
+  }
+
+  function buildRuntimeExpressions(THREE, parsedExprs, parsedLookAt, bones, bind, nodeMap, meshNodeMap, materialMap, materialNameMap, splitClones, mtoonOutlineBySurface) {
+    const expressions = {};
+    const presetNames = [];
+    const customNames = [];
+    const morphSlots = [];
+    const morphSlotIndex = new Map();
+    const materialStates = new Map();
+    const textureStates = new Map();
+
+    function collectMorphMeshesFromObj(obj, outList) {
+      if (!obj) return;
+      obj.traverse(function (ch) {
+        if (ch.isMesh && Array.isArray(ch.morphTargetInfluences)) {
+          if (outList.indexOf(ch) === -1) outList.push(ch);
+          const clone = splitClones ? splitClones.get(ch) : null;
+          if (clone && Array.isArray(clone.morphTargetInfluences) && outList.indexOf(clone) === -1) {
+            outList.push(clone);
+          }
+        }
+      });
+    }
+
+    function registerMorphSlot(mesh, idx) {
+      let byMesh = morphSlotIndex.get(mesh);
+      if (!byMesh) {
+        byMesh = new Map();
+        morphSlotIndex.set(mesh, byMesh);
+      }
+      if (byMesh.has(idx)) return byMesh.get(idx);
+      const slot = {
+        mesh,
+        index: idx,
+        base: Number.isFinite(mesh.morphTargetInfluences[idx]) ? mesh.morphTargetInfluences[idx] : 0,
+        accum: 0
+      };
+      const slotIdx = morphSlots.length;
+      morphSlots.push(slot);
+      byMesh.set(idx, slotIdx);
+      return slotIdx;
+    }
+
+    function resolveBindMaterials(bind) {
+      const mats = [];
+      if (typeof bind.material === 'number' && materialMap && materialMap[bind.material]) {
+        const entry = materialMap[bind.material];
+        if (Array.isArray(entry)) {
+          for (let i = 0; i < entry.length; i++) {
+            if (entry[i] && mats.indexOf(entry[i]) === -1) mats.push(entry[i]);
+          }
+        } else if (mats.indexOf(entry) === -1) {
+          mats.push(entry);
+        }
+      }
+      if (mats.length === 0 && bind.materialName && materialNameMap && materialNameMap[bind.materialName]) {
+        const byName = materialNameMap[bind.materialName];
+        for (let j = 0; j < byName.length; j++) {
+          if (byName[j] && mats.indexOf(byName[j]) === -1) mats.push(byName[j]);
+        }
+      }
+      return mats;
+    }
+
+    function ensureMaterialState(mat) {
+      let st = materialStates.get(mat);
+      if (st) return st;
+      const u = mat.uniforms || null;
+      st = {
+        mat,
+        baseColor: mat.color ? [mat.color.r, mat.color.g, mat.color.b] : null,
+        baseOpacity: typeof mat.opacity === 'number' ? mat.opacity : 1,
+        baseEmissive: mat.emissive ? [mat.emissive.r, mat.emissive.g, mat.emissive.b] : null,
+        baseUniforms: {},
+        baseMtoonVec: {},
+        curColor: null,
+        curOpacity: null,
+        curEmissive: null,
+        curUniforms: {},
+        curMtoonVec: {},
+        dirty: false
+      };
+      const uniformKeys = ['litFactor', 'emissiveFactor', 'shadeColorFactor', 'matcapFactor', 'parametricRimColorFactor', 'outlineColorFactor'];
+      const mtoonVecKeys = ['uBaseColorFactor', 'uEmissiveFactor', 'uShadeColorFactor', 'uMatcapFactor', 'uParametricRimColorFactor', 'uOutlineColorFactor'];
+      if (u) {
+        for (let ui = 0; ui < uniformKeys.length; ui++) {
+          const uk = uniformKeys[ui];
+          if (u[uk] && u[uk].value && typeof u[uk].value.r === 'number') {
+            st.baseUniforms[uk] = [u[uk].value.r, u[uk].value.g, u[uk].value.b];
+          }
+        }
+        for (let mi = 0; mi < mtoonVecKeys.length; mi++) {
+          const mk = mtoonVecKeys[mi];
+          const val = u[mk] && u[mk].value;
+          if (val && typeof val.x === 'number' && typeof val.y === 'number' && typeof val.z === 'number') {
+            st.baseMtoonVec[mk] = typeof val.w === 'number'
+              ? [val.x, val.y, val.z, val.w]
+              : [val.x, val.y, val.z];
+          }
+        }
+      }
+      materialStates.set(mat, st);
+      return st;
+    }
+
+    function ensureTextureState(tex) {
+      let st = textureStates.get(tex);
+      if (st) return st;
+      st = {
+        tex,
+        isMToonUv: false,
+        baseOffsetX: tex.offset ? tex.offset.x : 0,
+        baseOffsetY: tex.offset ? tex.offset.y : 0,
+        baseRepeatX: tex.repeat ? tex.repeat.x : 1,
+        baseRepeatY: tex.repeat ? tex.repeat.y : 1,
+        baseRotation: 0,
+        curOffsetX: 0,
+        curOffsetY: 0,
+        curRepeatX: 1,
+        curRepeatY: 1,
+        dirty: false
+      };
+      textureStates.set(tex, st);
+      return st;
+    }
+
+    function ensureMToonUvState(mat, outlineMat) {
+      let st = textureStates.get(mat);
+      if (st) return st;
+      const tr = mat.userData && mat.userData.awMToon && mat.userData.awMToon.def
+        ? mat.userData.awMToon.def.uvTransform
+        : null;
+      const ox = tr && tr.offset ? tr.offset[0] : 0;
+      const oy = tr && tr.offset ? tr.offset[1] : 0;
+      const sx = tr && tr.scale ? tr.scale[0] : 1;
+      const sy = tr && tr.scale ? tr.scale[1] : 1;
+      const rot = tr && typeof tr.rotation === 'number' ? tr.rotation : 0;
+      st = {
+        tex: null,
+        mat,
+        outlineMat: outlineMat || null,
+        isMToonUv: true,
+        baseOffsetX: ox,
+        baseOffsetY: oy,
+        baseRepeatX: sx,
+        baseRepeatY: sy,
+        baseRotation: rot,
+        curOffsetX: ox,
+        curOffsetY: oy,
+        curRepeatX: sx,
+        curRepeatY: sy,
+        dirty: false
+      };
+      textureStates.set(mat, st);
+      return st;
+    }
+
+    if (parsedExprs && parsedExprs.entries) {
+      const orderedNames = (parsedExprs.preset || []).concat(parsedExprs.custom || []);
+      for (let i = 0; i < orderedNames.length; i++) {
+        const name = orderedNames[i];
+        const raw = parsedExprs.entries[name];
+        if (!raw) continue;
+
+        const resolvedMorphs = [];
+        for (let mi = 0; mi < raw.morphTargetBinds.length; mi++) {
+          const mb = raw.morphTargetBinds[mi];
+          const meshes = [];
+          if (typeof mb.node === 'number' && nodeMap && nodeMap[mb.node]) {
+            collectMorphMeshesFromObj(nodeMap[mb.node], meshes);
+          } else if (typeof mb.mesh === 'number' && meshNodeMap && meshNodeMap[mb.mesh]) {
+            const arr = meshNodeMap[mb.mesh];
+            for (let ai = 0; ai < arr.length; ai++) {
+              collectMorphMeshesFromObj(arr[ai], meshes);
+            }
+          }
+          for (let k = 0; k < meshes.length; k++) {
+            const mesh = meshes[k];
+            if (mb.index >= 0 && mb.index < mesh.morphTargetInfluences.length) {
+              const slotIdx = registerMorphSlot(mesh, mb.index);
+              resolvedMorphs.push({ slotIdx, weight: mb.weight });
+            }
+          }
+        }
+
+        const resolvedColors = [];
+        for (let ci = 0; ci < raw.materialColorBinds.length; ci++) {
+          const cb = raw.materialColorBinds[ci];
+          const mats = resolveBindMaterials(cb);
+          for (let cm = 0; cm < mats.length; cm++) {
+            const st = ensureMaterialState(mats[cm]);
+            resolvedColors.push({ state: st, type: cb.type, targetValue: cb.targetValue });
+            if (mtoonOutlineBySurface && (cb.type === 'outlineColor' || cb.type === 'color')) {
+              const outMat = mtoonOutlineBySurface.get(mats[cm]);
+              if (outMat) {
+                resolvedColors.push({ state: ensureMaterialState(outMat), type: cb.type, targetValue: cb.targetValue });
+              }
+            }
+          }
+        }
+
+        const resolvedTextures = [];
+        for (let ti = 0; ti < raw.textureTransformBinds.length; ti++) {
+          const tb = raw.textureTransformBinds[ti];
+          const mats = resolveBindMaterials(tb);
+          for (let tm = 0; tm < mats.length; tm++) {
+            const mat = mats[tm];
+            if (mat.uniforms && mat.uniforms.uUvTransform && mat.uniforms.uUvTransform.value &&
+                typeof mat.uniforms.uUvTransform.value.setUvTransform === 'function') {
+              const outMat = mtoonOutlineBySurface ? mtoonOutlineBySurface.get(mat) : null;
+              const mst = ensureMToonUvState(mat, outMat);
+              resolvedTextures.push({ state: mst, scale: tb.scale, offset: tb.offset });
+              continue;
+            }
+            const texList = [];
+            if (mat.map) texList.push(mat.map);
+            if (mat.emissiveMap && mat.emissiveMap !== mat.map) texList.push(mat.emissiveMap);
+            for (let tx = 0; tx < texList.length; tx++) {
+              const tst = ensureTextureState(texList[tx]);
+              resolvedTextures.push({ state: tst, scale: tb.scale, offset: tb.offset });
+            }
+          }
+        }
+
+        expressions[name] = {
+          name,
+          isPreset: raw.isPreset,
+          isBinary: raw.isBinary,
+          overrideBlink: raw.overrideBlink,
+          overrideMouth: raw.overrideMouth,
+          overrideLookAt: raw.overrideLookAt,
+          morphs: resolvedMorphs,
+          colors: resolvedColors,
+          textures: resolvedTextures
+        };
+
+        if (raw.isPreset) presetNames.push(name);
+        else customNames.push(name);
+      }
+    }
+
+    const hasEyeBones = Boolean(bones && (bones.leftEye || bones.rightEye));
+    const hasLookAtExprs = Boolean(expressions.lookUp || expressions.lookDown || expressions.lookLeft || expressions.lookRight);
+    let lookAtConfig = parsedLookAt;
+    if (!lookAtConfig) {
+      if (hasEyeBones) {
+        lookAtConfig = {
+          format: 'auto',
+          type: 'bone',
+          offsetFromHeadBone: [0, 0.06, 0.06],
+          rangeMapHorizontalInner: { inputMaxValue: 90, outputScale: 10 },
+          rangeMapHorizontalOuter: { inputMaxValue: 90, outputScale: 10 },
+          rangeMapVerticalDown: { inputMaxValue: 90, outputScale: 10 },
+          rangeMapVerticalUp: { inputMaxValue: 90, outputScale: 10 }
+        };
+      } else if (hasLookAtExprs) {
+        lookAtConfig = {
+          format: 'auto',
+          type: 'expression',
+          offsetFromHeadBone: [0, 0.06, 0.06],
+          rangeMapHorizontalInner: { inputMaxValue: 90, outputScale: 1 },
+          rangeMapHorizontalOuter: { inputMaxValue: 90, outputScale: 1 },
+          rangeMapVerticalDown: { inputMaxValue: 90, outputScale: 1 },
+          rangeMapVerticalUp: { inputMaxValue: 90, outputScale: 1 }
+        };
+      }
+    }
+
+    let lookAtType = 'none';
+    if (lookAtConfig) {
+      if (lookAtConfig.type === 'bone' && hasEyeBones) {
+        lookAtType = 'bone';
+      } else if (lookAtConfig.type === 'expression' && hasLookAtExprs) {
+        lookAtType = 'expression';
+      } else if (hasEyeBones) {
+        lookAtType = 'bone';
+      } else if (hasLookAtExprs) {
+        lookAtType = 'expression';
+      }
+    }
+
+    const allNames = presetNames.concat(customNames);
+    const manualTargets = {};
+    const manualCurrent = {};
+    const effectiveWeights = {};
+    const visemes = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+
+    const blinkState = {
+      phase: 'wait',
+      timer: 0,
+      waitDuration: 2.5 + Math.random() * 4.0,
+      doubleQueued: false,
+      weight: 0
+    };
+
+    const lookState = {
+      type: lookAtType,
+      config: lookAtConfig,
+      explicitTarget: null,
+      currentYawDeg: 0,
+      currentPitchDeg: 0,
+      saccadeTimer: 1.5,
+      saccadeYawDeg: 0,
+      saccadePitchDeg: 0,
+      autoTargetScanTimer: 0,
+      cachedMirrors: null,
+      cachedVisitors: null,
+      lookUp: 0,
+      lookDown: 0,
+      lookLeft: 0,
+      lookRight: 0
+    };
+
+    const tmpEyeOffset = new THREE.Vector3(
+      lookAtConfig ? lookAtConfig.offsetFromHeadBone[0] : 0,
+      lookAtConfig ? lookAtConfig.offsetFromHeadBone[1] : 0.06,
+      lookAtConfig ? lookAtConfig.offsetFromHeadBone[2] : 0.06
+    );
+    const tmpEyeOrigin = new THREE.Vector3();
+    const tmpTargetWorld = new THREE.Vector3();
+    const tmpToTarget = new THREE.Vector3();
+    const tmpHeadWorldQuat = new THREE.Quaternion();
+    const tmpHeadBasisQuat = new THREE.Quaternion();
+    const tmpInvHeadBasisQuat = new THREE.Quaternion();
+    const tmpHeadWrapperQuat = new THREE.Quaternion();
+    const tmpHeadDelta = new THREE.Quaternion();
+    const tmpInvWrapper = new THREE.Matrix4();
+    const tmpMat = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpScl = new THREE.Vector3();
+    const tmpEyeEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const tmpEyeQuat = new THREE.Quaternion();
+    const tmpDeltaQuat = new THREE.Quaternion();
+    const tmpMirrorPos = new THREE.Vector3();
+    const tmpMirrorNormal = new THREE.Vector3();
+    const tmpMirrorQuat = new THREE.Quaternion();
+    const tmpCamPos = new THREE.Vector3();
+    const tmpForwardWorld = new THREE.Vector3();
+
+    let activeExpressionName = null;
+
+    function resolveActiveExpressionName() {
+      if (activeExpressionName && manualTargets[activeExpressionName] > 0) {
+        return activeExpressionName;
+      }
+      let bestName = null;
+      let bestWeight = 0;
+      const keys = Object.keys(manualTargets);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const w = manualTargets[k];
+        if (w > bestWeight) {
+          bestWeight = w;
+          bestName = k;
+        }
+      }
+      activeExpressionName = bestName;
+      return bestName;
+    }
+
+    function stepBlink(dt) {
+      blinkState.timer += dt;
+      if (blinkState.phase === 'wait') {
+        blinkState.weight = 0;
+        if (blinkState.timer >= blinkState.waitDuration) {
+          blinkState.phase = 'blink';
+          blinkState.timer = 0;
+          blinkState.doubleQueued = Math.random() < 0.18;
+        }
+        return;
+      }
+      if (blinkState.phase === 'gap') {
+        blinkState.weight = 0;
+        if (blinkState.timer >= 0.11) {
+          blinkState.phase = 'blink';
+          blinkState.timer = 0;
+        }
+        return;
+      }
+      const t = blinkState.timer;
+      if (t < 0.045) {
+        const u = t / 0.045;
+        blinkState.weight = u * u;
+      } else if (t < 0.07) {
+        blinkState.weight = 1;
+      } else if (t < 0.14) {
+        const u = 1 - (t - 0.07) / 0.07;
+        blinkState.weight = u * (2 - u);
+      } else {
+        blinkState.weight = 0;
+        blinkState.timer = 0;
+        if (blinkState.doubleQueued) {
+          blinkState.doubleQueued = false;
+          blinkState.phase = 'gap';
+        } else {
+          blinkState.phase = 'wait';
+          blinkState.waitDuration = 2.5 + Math.random() * 4.0;
+        }
+      }
+    }
+
+    function pickAutoLookTarget(avatarComp, eyeOrigin, headForwardWorld) {
+      const sceneEl = avatarComp && avatarComp.el ? avatarComp.el.sceneEl : null;
+      if (!sceneEl) return false;
+
+      const isLocalRig = Boolean(avatarComp.el && (avatarComp.el.id === 'rig' || (avatarComp.data && avatarComp.data.firstPersonHide && !avatarComp._standProxy)));
+
+      if (!isLocalRig) {
+        const cam = sceneEl.camera;
+        if (cam && typeof cam.getWorldPosition === 'function') {
+          cam.getWorldPosition(tmpCamPos);
+          const dx = tmpCamPos.x - eyeOrigin.x;
+          const dy = tmpCamPos.y - eyeOrigin.y;
+          const dz = tmpCamPos.z - eyeOrigin.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 0.04 && distSq < 64) {
+            const invLen = 1 / Math.sqrt(distSq);
+            const dot = (dx * headForwardWorld.x + dy * headForwardWorld.y + dz * headForwardWorld.z) * invLen;
+            if (dot > 0.25) {
+              tmpTargetWorld.copy(tmpCamPos);
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      if (lookState.autoTargetScanTimer <= 0) {
+        lookState.autoTargetScanTimer = 0.5;
+        lookState.cachedMirrors = typeof sceneEl.querySelectorAll === 'function'
+          ? sceneEl.querySelectorAll('[aw-mirror]')
+          : null;
+        lookState.cachedVisitors = typeof sceneEl.querySelectorAll === 'function'
+          ? sceneEl.querySelectorAll('[aw-person]')
+          : null;
+      }
+
+      if (lookState.cachedMirrors && lookState.cachedMirrors.length > 0) {
+        let bestMirrorDist = 36;
+        let foundMirror = false;
+        for (let i = 0; i < lookState.cachedMirrors.length; i++) {
+          const mEl = lookState.cachedMirrors[i];
+          if (!mEl || !mEl.object3D || !mEl.object3D.visible) continue;
+          mEl.object3D.getWorldPosition(tmpMirrorPos);
+          const dx = tmpMirrorPos.x - eyeOrigin.x;
+          const dy = tmpMirrorPos.y - eyeOrigin.y;
+          const dz = tmpMirrorPos.z - eyeOrigin.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 0.09 && distSq < bestMirrorDist) {
+            const invLen = 1 / Math.sqrt(distSq);
+            const dot = (dx * headForwardWorld.x + dy * headForwardWorld.y + dz * headForwardWorld.z) * invLen;
+            if (dot > 0.45) {
+              mEl.object3D.getWorldQuaternion(tmpMirrorQuat);
+              tmpMirrorNormal.set(0, 0, 1).applyQuaternion(tmpMirrorQuat).normalize();
+              const signedDist = (eyeOrigin.x - tmpMirrorPos.x) * tmpMirrorNormal.x +
+                (eyeOrigin.y - tmpMirrorPos.y) * tmpMirrorNormal.y +
+                (eyeOrigin.z - tmpMirrorPos.z) * tmpMirrorNormal.z;
+              if (signedDist > 0.1) {
+                tmpTargetWorld.set(
+                  eyeOrigin.x - 2 * signedDist * tmpMirrorNormal.x,
+                  eyeOrigin.y - 2 * signedDist * tmpMirrorNormal.y,
+                  eyeOrigin.z - 2 * signedDist * tmpMirrorNormal.z
+                );
+                bestMirrorDist = distSq;
+                foundMirror = true;
+              }
+            }
+          }
+        }
+        if (foundMirror) return true;
+      }
+
+      if (lookState.cachedVisitors && lookState.cachedVisitors.length > 0) {
+        let bestVisitorDist = 36;
+        let foundVisitor = false;
+        for (let vi = 0; vi < lookState.cachedVisitors.length; vi++) {
+          const vEl = lookState.cachedVisitors[vi];
+          if (!vEl || vEl === avatarComp.el || !vEl.object3D || !vEl.object3D.visible) continue;
+          const vAvatar = vEl.components && vEl.components['aw-avatar'];
+          if (vAvatar && vAvatar._bones && vAvatar._bones.head) {
+            vAvatar._bones.head.getWorldPosition(tmpCamPos);
+          } else {
+            vEl.object3D.getWorldPosition(tmpCamPos);
+            tmpCamPos.y += 1.5;
+          }
+          const dx = tmpCamPos.x - eyeOrigin.x;
+          const dy = tmpCamPos.y - eyeOrigin.y;
+          const dz = tmpCamPos.z - eyeOrigin.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 0.09 && distSq < bestVisitorDist) {
+            const invLen = 1 / Math.sqrt(distSq);
+            const dot = (dx * headForwardWorld.x + dy * headForwardWorld.y + dz * headForwardWorld.z) * invLen;
+            if (dot > 0.35) {
+              tmpTargetWorld.copy(tmpCamPos);
+              bestVisitorDist = distSq;
+              foundVisitor = true;
+            }
+          }
+        }
+        if (foundVisitor) return true;
+      }
+
+      return false;
+    }
+
+    function updateLookAt(dt, avatarComp, lookAtFactor) {
+      lookState.lookUp = 0;
+      lookState.lookDown = 0;
+      lookState.lookLeft = 0;
+      lookState.lookRight = 0;
+
+      if (lookState.type === 'none' || !bones || !bones.head || !bind || !bind.rest || !bind.rest.head) {
+        return;
+      }
+
+      lookState.autoTargetScanTimer -= dt;
+      const headBone = bones.head;
+      headBone.updateMatrixWorld(false);
+      tmpEyeOrigin.copy(tmpEyeOffset).applyMatrix4(headBone.matrixWorld);
+      headBone.getWorldQuaternion(tmpHeadWorldQuat);
+      tmpHeadBasisQuat.copy(tmpHeadWorldQuat).multiply(bind.rest.head.invWorldQuat);
+      tmpInvHeadBasisQuat.copy(tmpHeadBasisQuat).invert();
+      tmpForwardWorld.set(0, 0, -1).applyQuaternion(tmpHeadBasisQuat).normalize();
+
+      let hasTarget;
+      let useSaccade = false;
+      if (lookState.explicitTarget) {
+        tmpTargetWorld.copy(lookState.explicitTarget);
+        hasTarget = true;
+      } else {
+        useSaccade = true;
+        hasTarget = pickAutoLookTarget(avatarComp, tmpEyeOrigin, tmpForwardWorld);
+      }
+
+      let desiredYawDeg = 0;
+      let desiredPitchDeg = 0;
+      if (hasTarget) {
+        tmpToTarget.subVectors(tmpTargetWorld, tmpEyeOrigin);
+        if (tmpToTarget.lengthSq() > 1e-6) {
+          tmpToTarget.applyQuaternion(tmpInvHeadBasisQuat);
+          const fz = -tmpToTarget.z;
+          const rx = tmpToTarget.x;
+          const uy = tmpToTarget.y;
+          if (fz > 0.05) {
+            desiredYawDeg = Math.atan2(rx, fz) * (180 / Math.PI);
+            desiredPitchDeg = Math.atan2(uy, Math.hypot(rx, fz)) * (180 / Math.PI);
+          }
+        }
+      }
+
+      if (useSaccade) {
+        lookState.saccadeTimer -= dt;
+        if (lookState.saccadeTimer <= 0) {
+          lookState.saccadeTimer = 1.2 + Math.random() * 2.3;
+          lookState.saccadeYawDeg = (Math.random() - 0.5) * 5.0;
+          lookState.saccadePitchDeg = (Math.random() - 0.5) * 3.0;
+        }
+        desiredYawDeg += lookState.saccadeYawDeg;
+        desiredPitchDeg += lookState.saccadePitchDeg;
+      }
+
+      desiredYawDeg = Math.max(-75, Math.min(75, desiredYawDeg));
+      desiredPitchDeg = Math.max(-55, Math.min(55, desiredPitchDeg));
+
+      const damp = 1 - Math.exp(-(lookState.explicitTarget ? 18 : 10) * dt);
+      lookState.currentYawDeg += (desiredYawDeg - lookState.currentYawDeg) * damp;
+      lookState.currentPitchDeg += (desiredPitchDeg - lookState.currentPitchDeg) * damp;
+
+      const yawDeg = lookState.currentYawDeg;
+      const pitchDeg = lookState.currentPitchDeg;
+      const cfg = lookState.config;
+
+      if (lookState.type === 'expression') {
+        if (yawDeg > 0) {
+          lookState.lookRight = clamp01(mapLookAtRange(yawDeg, cfg.rangeMapHorizontalOuter)) * lookAtFactor;
+        } else if (yawDeg < 0) {
+          lookState.lookLeft = clamp01(mapLookAtRange(-yawDeg, cfg.rangeMapHorizontalOuter)) * lookAtFactor;
+        }
+        if (pitchDeg > 0) {
+          lookState.lookUp = clamp01(mapLookAtRange(pitchDeg, cfg.rangeMapVerticalUp)) * lookAtFactor;
+        } else if (pitchDeg < 0) {
+          lookState.lookDown = clamp01(mapLookAtRange(-pitchDeg, cfg.rangeMapVerticalDown)) * lookAtFactor;
+        }
+        return;
+      }
+
+      if (lookState.type === 'bone' && avatarComp && avatarComp._wrapper) {
+        tmpInvWrapper.copy(avatarComp._wrapper.matrixWorld).invert();
+        tmpMat.multiplyMatrices(tmpInvWrapper, headBone.matrixWorld);
+        tmpMat.decompose(tmpPos, tmpHeadWrapperQuat, tmpScl);
+        tmpHeadDelta.copy(tmpHeadWrapperQuat).multiply(bind.rest.head.invWorldQuat);
+
+        const degToRad = Math.PI / 180;
+        const pitchSign = pitchDeg >= 0 ? 1 : -1;
+        const pitchRm = pitchDeg >= 0 ? cfg.rangeMapVerticalUp : cfg.rangeMapVerticalDown;
+        const pitchOutRad = pitchSign * mapLookAtRange(pitchDeg, pitchRm) * lookAtFactor * degToRad;
+
+        if (bind.rest.leftEye) {
+          const leftRm = yawDeg >= 0 ? cfg.rangeMapHorizontalInner : cfg.rangeMapHorizontalOuter;
+          const leftYawOutRad = (yawDeg >= 0 ? 1 : -1) * mapLookAtRange(yawDeg, leftRm) * lookAtFactor * degToRad;
+          tmpEyeEuler.set(pitchOutRad, -leftYawOutRad, 0, 'YXZ');
+          tmpEyeQuat.setFromEuler(tmpEyeEuler);
+          tmpDeltaQuat.copy(tmpHeadDelta).multiply(tmpEyeQuat);
+          avatarComp._setBoneWorldDelta('leftEye', tmpDeltaQuat);
+        }
+
+        if (bind.rest.rightEye) {
+          const rightRm = yawDeg >= 0 ? cfg.rangeMapHorizontalOuter : cfg.rangeMapHorizontalInner;
+          const rightYawOutRad = (yawDeg >= 0 ? 1 : -1) * mapLookAtRange(yawDeg, rightRm) * lookAtFactor * degToRad;
+          tmpEyeEuler.set(pitchOutRad, -rightYawOutRad, 0, 'YXZ');
+          tmpEyeQuat.setFromEuler(tmpEyeEuler);
+          tmpDeltaQuat.copy(tmpHeadDelta).multiply(tmpEyeQuat);
+          avatarComp._setBoneWorldDelta('rightEye', tmpDeltaQuat);
+        }
+      }
+    }
+
+    function accumulateMtoonVec(st, u, key, tv, w, hasAlpha) {
+      if (!st.baseMtoonVec[key] || !u || !u[key]) return;
+      const base = st.baseMtoonVec[key];
+      if (!st.curMtoonVec[key]) st.curMtoonVec[key] = base.slice();
+      st.curMtoonVec[key][0] += (tv[0] - base[0]) * w;
+      st.curMtoonVec[key][1] += (tv[1] - base[1]) * w;
+      st.curMtoonVec[key][2] += (tv[2] - base[2]) * w;
+      if (hasAlpha && base.length >= 4) {
+        st.curMtoonVec[key][3] += (tv[3] - base[3]) * w;
+      }
+      st.dirty = true;
+    }
+
+    function applyMaterialColorBind(st, type, tv, w) {
+      const mat = st.mat;
+      const u = mat.uniforms || null;
+      if (type === 'color') {
+        if (st.baseColor && mat.color) {
+          if (!st.curColor) st.curColor = [st.baseColor[0], st.baseColor[1], st.baseColor[2]];
+          st.curColor[0] += (tv[0] - st.baseColor[0]) * w;
+          st.curColor[1] += (tv[1] - st.baseColor[1]) * w;
+          st.curColor[2] += (tv[2] - st.baseColor[2]) * w;
+          if (st.curOpacity === null) st.curOpacity = st.baseOpacity;
+          st.curOpacity += (tv[3] - st.baseOpacity) * w;
+          st.dirty = true;
+        }
+        if (st.baseUniforms.litFactor && u && u.litFactor) {
+          const base = st.baseUniforms.litFactor;
+          if (!st.curUniforms.litFactor) st.curUniforms.litFactor = [base[0], base[1], base[2]];
+          st.curUniforms.litFactor[0] += (tv[0] - base[0]) * w;
+          st.curUniforms.litFactor[1] += (tv[1] - base[1]) * w;
+          st.curUniforms.litFactor[2] += (tv[2] - base[2]) * w;
+          st.dirty = true;
+        }
+        accumulateMtoonVec(st, u, 'uBaseColorFactor', tv, w, true);
+      } else if (type === 'emissionColor') {
+        if (st.baseEmissive && mat.emissive) {
+          if (!st.curEmissive) st.curEmissive = [st.baseEmissive[0], st.baseEmissive[1], st.baseEmissive[2]];
+          st.curEmissive[0] += (tv[0] - st.baseEmissive[0]) * w;
+          st.curEmissive[1] += (tv[1] - st.baseEmissive[1]) * w;
+          st.curEmissive[2] += (tv[2] - st.baseEmissive[2]) * w;
+          st.dirty = true;
+        }
+        if (st.baseUniforms.emissiveFactor && u && u.emissiveFactor) {
+          const base = st.baseUniforms.emissiveFactor;
+          if (!st.curUniforms.emissiveFactor) st.curUniforms.emissiveFactor = [base[0], base[1], base[2]];
+          st.curUniforms.emissiveFactor[0] += (tv[0] - base[0]) * w;
+          st.curUniforms.emissiveFactor[1] += (tv[1] - base[1]) * w;
+          st.curUniforms.emissiveFactor[2] += (tv[2] - base[2]) * w;
+          st.dirty = true;
+        }
+        accumulateMtoonVec(st, u, 'uEmissiveFactor', tv, w, false);
+      } else {
+        const uniformName = type === 'shadeColor'
+          ? 'shadeColorFactor'
+          : type === 'matcapColor'
+            ? 'matcapFactor'
+            : type === 'rimColor'
+              ? 'parametricRimColorFactor'
+              : 'outlineColorFactor';
+        const mtoonVecName = type === 'shadeColor'
+          ? 'uShadeColorFactor'
+          : type === 'matcapColor'
+            ? 'uMatcapFactor'
+            : type === 'rimColor'
+              ? 'uParametricRimColorFactor'
+              : 'uOutlineColorFactor';
+        if (st.baseUniforms[uniformName] && u && u[uniformName]) {
+          const base = st.baseUniforms[uniformName];
+          if (!st.curUniforms[uniformName]) st.curUniforms[uniformName] = [base[0], base[1], base[2]];
+          st.curUniforms[uniformName][0] += (tv[0] - base[0]) * w;
+          st.curUniforms[uniformName][1] += (tv[1] - base[1]) * w;
+          st.curUniforms[uniformName][2] += (tv[2] - base[2]) * w;
+          st.dirty = true;
+        }
+        accumulateMtoonVec(st, u, mtoonVecName, tv, w, false);
+      }
+    }
+
+    function commitMaterialAndTextureStates() {
+      materialStates.forEach(function (st) {
+        if (!st.dirty) return;
+        const mat = st.mat;
+        if (st.curColor && mat.color) {
+          mat.color.setRGB(clamp01(st.curColor[0]), clamp01(st.curColor[1]), clamp01(st.curColor[2]));
+        } else if (st.baseColor && mat.color) {
+          mat.color.setRGB(st.baseColor[0], st.baseColor[1], st.baseColor[2]);
+        }
+        if (typeof mat.opacity === 'number') {
+          mat.opacity = st.curOpacity !== null ? clamp01(st.curOpacity) : st.baseOpacity;
+        }
+        if (st.curEmissive && mat.emissive) {
+          mat.emissive.setRGB(Math.max(0, st.curEmissive[0]), Math.max(0, st.curEmissive[1]), Math.max(0, st.curEmissive[2]));
+        } else if (st.baseEmissive && mat.emissive) {
+          mat.emissive.setRGB(st.baseEmissive[0], st.baseEmissive[1], st.baseEmissive[2]);
+        }
+        const u = mat.uniforms || null;
+        if (u) {
+          const uKeys = Object.keys(st.baseUniforms);
+          for (let i = 0; i < uKeys.length; i++) {
+            const uk = uKeys[i];
+            if (!u[uk] || !u[uk].value) continue;
+            const val = st.curUniforms[uk] || st.baseUniforms[uk];
+            u[uk].value.setRGB(Math.max(0, val[0]), Math.max(0, val[1]), Math.max(0, val[2]));
+          }
+          const mKeys = Object.keys(st.baseMtoonVec);
+          for (let m = 0; m < mKeys.length; m++) {
+            const mk = mKeys[m];
+            if (!u[mk] || !u[mk].value) continue;
+            const mv = st.curMtoonVec[mk] || st.baseMtoonVec[mk];
+            if (mv.length >= 4 && typeof u[mk].value.set === 'function') {
+              u[mk].value.set(clamp01(mv[0]), clamp01(mv[1]), clamp01(mv[2]), clamp01(mv[3]));
+            } else if (typeof u[mk].value.set === 'function') {
+              u[mk].value.set(Math.max(0, mv[0]), Math.max(0, mv[1]), Math.max(0, mv[2]));
+            }
+          }
+        }
+        const hasOverride = Boolean(
+          st.curColor ||
+          st.curEmissive ||
+          st.curOpacity !== null ||
+          Object.keys(st.curUniforms).length > 0 ||
+          Object.keys(st.curMtoonVec).length > 0
+        );
+        st.curColor = null;
+        st.curOpacity = null;
+        st.curEmissive = null;
+        st.curUniforms = {};
+        st.curMtoonVec = {};
+        st.dirty = hasOverride;
+      });
+
+      textureStates.forEach(function (st) {
+        if (!st.dirty) return;
+        if (st.isMToonUv) {
+          if (st.mat && st.mat.uniforms && st.mat.uniforms.uUvTransform && st.mat.uniforms.uUvTransform.value) {
+            st.mat.uniforms.uUvTransform.value.setUvTransform(st.curOffsetX, st.curOffsetY, st.curRepeatX, st.curRepeatY, st.baseRotation, 0, 0);
+          }
+          if (st.outlineMat && st.outlineMat.uniforms && st.outlineMat.uniforms.uUvTransform && st.outlineMat.uniforms.uUvTransform.value) {
+            st.outlineMat.uniforms.uUvTransform.value.setUvTransform(st.curOffsetX, st.curOffsetY, st.curRepeatX, st.curRepeatY, st.baseRotation, 0, 0);
+          }
+        } else if (st.tex) {
+          if (st.tex.offset) st.tex.offset.set(st.curOffsetX, st.curOffsetY);
+          if (st.tex.repeat) st.tex.repeat.set(st.curRepeatX, st.curRepeatY);
+        }
+        const stillModified = (
+          Math.abs(st.curOffsetX - st.baseOffsetX) > 1e-5 ||
+          Math.abs(st.curOffsetY - st.baseOffsetY) > 1e-5 ||
+          Math.abs(st.curRepeatX - st.baseRepeatX) > 1e-5 ||
+          Math.abs(st.curRepeatY - st.baseRepeatY) > 1e-5
+        );
+        st.dirty = stillModified;
+      });
+    }
+
+    const runtime = {
+      count: allNames.length,
+      presetNames,
+      customNames,
+      allNames,
+      lookAtType,
+
+      setExpression: function (name, weight) {
+        if (!name || typeof name !== 'string' || name === 'neutral') {
+          this.clearExpressions();
+          return true;
+        }
+        const w = weight === undefined ? 1 : clamp01(Number(weight) || 0);
+        if (w <= 0) {
+          delete manualTargets[name];
+          if (activeExpressionName === name) activeExpressionName = null;
+          resolveActiveExpressionName();
+          return true;
+        }
+        manualTargets[name] = w;
+        if (manualCurrent[name] === undefined) manualCurrent[name] = 0;
+        activeExpressionName = name;
+        return Boolean(expressions[name]);
+      },
+
+      clearExpressions: function () {
+        const keys = Object.keys(manualTargets);
+        for (let i = 0; i < keys.length; i++) {
+          delete manualTargets[keys[i]];
+        }
+        activeExpressionName = null;
+      },
+
+      setVisemes: function (map) {
+        if (!map || typeof map !== 'object') {
+          visemes.aa = 0;
+          visemes.ih = 0;
+          visemes.ou = 0;
+          visemes.ee = 0;
+          visemes.oh = 0;
+          return;
+        }
+        visemes.aa = clamp01(Number(map.aa) || 0);
+        visemes.ih = clamp01(Number(map.ih) || 0);
+        visemes.ou = clamp01(Number(map.ou) || 0);
+        visemes.ee = clamp01(Number(map.ee) || 0);
+        visemes.oh = clamp01(Number(map.oh) || 0);
+      },
+
+      setLookTarget: function (target) {
+        if (!target) {
+          lookState.explicitTarget = null;
+          return;
+        }
+        if (Array.isArray(target) && target.length >= 3) {
+          const x = Number(target[0]);
+          const y = Number(target[1]);
+          const z = Number(target[2]);
+          if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+            if (!lookState.explicitTarget) lookState.explicitTarget = new THREE.Vector3();
+            lookState.explicitTarget.set(x, y, z);
+          }
+          return;
+        }
+        if (typeof target === 'object') {
+          const x = Number(target.x);
+          const y = Number(target.y);
+          const z = Number(target.z);
+          if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+            if (!lookState.explicitTarget) lookState.explicitTarget = new THREE.Vector3();
+            lookState.explicitTarget.set(x, y, z);
+          }
+        }
+      },
+
+      getActiveExpression: function () {
+        return resolveActiveExpressionName();
+      },
+
+      getActiveWeight: function () {
+        const name = resolveActiveExpressionName();
+        return name ? (manualTargets[name] || 0) : 0;
+      },
+
+      getState: function () {
+        const manualCopy = {};
+        const mKeys = Object.keys(manualTargets);
+        for (let i = 0; i < mKeys.length; i++) {
+          manualCopy[mKeys[i]] = manualTargets[mKeys[i]];
+        }
+        const weightsCopy = {};
+        const wKeys = Object.keys(effectiveWeights);
+        for (let j = 0; j < wKeys.length; j++) {
+          if (effectiveWeights[wKeys[j]] > 0) {
+            weightsCopy[wKeys[j]] = effectiveWeights[wKeys[j]];
+          }
+        }
+        return {
+          activeExpression: resolveActiveExpressionName(),
+          activeWeight: this.getActiveWeight(),
+          manual: manualCopy,
+          visemes: { aa: visemes.aa, ih: visemes.ih, ou: visemes.ou, ee: visemes.ee, oh: visemes.oh },
+          blink: blinkState.weight,
+          lookAt: {
+            type: lookState.type,
+            yaw: lookState.currentYawDeg,
+            pitch: lookState.currentPitchDeg,
+            target: lookState.explicitTarget
+              ? { x: lookState.explicitTarget.x, y: lookState.explicitTarget.y, z: lookState.explicitTarget.z }
+              : null
+          },
+          weights: weightsCopy
+        };
+      },
+
+      update: function (dt, avatarComp) {
+        stepBlink(dt);
+
+        const smooth = 1 - Math.exp(-16 * dt);
+        const curKeys = Object.keys(manualCurrent);
+        for (let i = 0; i < curKeys.length; i++) {
+          const k = curKeys[i];
+          const target = manualTargets[k] || 0;
+          const next = manualCurrent[k] + (target - manualCurrent[k]) * smooth;
+          if (Math.abs(target - next) < 0.001) {
+            if (target === 0) delete manualCurrent[k];
+            else manualCurrent[k] = target;
+          } else {
+            manualCurrent[k] = next;
+          }
+        }
+        const tKeys = Object.keys(manualTargets);
+        for (let j = 0; j < tKeys.length; j++) {
+          const tk = tKeys[j];
+          if (manualCurrent[tk] === undefined) {
+            const firstStep = manualTargets[tk] * smooth;
+            manualCurrent[tk] = Math.abs(manualTargets[tk] - firstStep) < 0.001 ? manualTargets[tk] : firstStep;
+          }
+        }
+
+        let blinkFactor = 1;
+        let mouthFactor = 1;
+        let lookAtFactor = 1;
+
+        for (let a = 0; a < allNames.length; a++) {
+          const nm = allNames[a];
+          effectiveWeights[nm] = 0;
+          if (BLINK_EXPRESSION_SET[nm] || MOUTH_EXPRESSION_SET[nm] || LOOKAT_EXPRESSION_SET[nm]) continue;
+          const def = expressions[nm];
+          const rawW = manualCurrent[nm] || 0;
+          if (rawW <= 0) continue;
+          const eff = def.isBinary ? (rawW >= 0.5 ? 1 : 0) : clamp01(rawW);
+          effectiveWeights[nm] = eff;
+          if (eff > 0) {
+            if (def.overrideBlink === 'block') blinkFactor = 0;
+            else if (def.overrideBlink === 'blend') blinkFactor *= clamp01(1 - eff);
+            if (def.overrideMouth === 'block') mouthFactor = 0;
+            else if (def.overrideMouth === 'blend') mouthFactor *= clamp01(1 - eff);
+            if (def.overrideLookAt === 'block') lookAtFactor = 0;
+            else if (def.overrideLookAt === 'blend') lookAtFactor *= clamp01(1 - eff);
+          }
+        }
+
+        updateLookAt(dt, avatarComp, lookAtFactor);
+
+        const autoBlinkEff = blinkState.weight * blinkFactor;
+        if (expressions.blink) {
+          const rawB = Math.max(autoBlinkEff, (manualCurrent.blink || 0) * blinkFactor);
+          effectiveWeights.blink = expressions.blink.isBinary ? (rawB >= 0.5 ? 1 : 0) : clamp01(rawB);
+        } else {
+          if (expressions.blinkLeft) {
+            const rawBL = Math.max(autoBlinkEff, (manualCurrent.blinkLeft || 0) * blinkFactor);
+            effectiveWeights.blinkLeft = expressions.blinkLeft.isBinary ? (rawBL >= 0.5 ? 1 : 0) : clamp01(rawBL);
+          }
+          if (expressions.blinkRight) {
+            const rawBR = Math.max(autoBlinkEff, (manualCurrent.blinkRight || 0) * blinkFactor);
+            effectiveWeights.blinkRight = expressions.blinkRight.isBinary ? (rawBR >= 0.5 ? 1 : 0) : clamp01(rawBR);
+          }
+        }
+        if (expressions.blink && expressions.blinkLeft && manualCurrent.blinkLeft) {
+          const rawBL2 = manualCurrent.blinkLeft * blinkFactor;
+          effectiveWeights.blinkLeft = expressions.blinkLeft.isBinary ? (rawBL2 >= 0.5 ? 1 : 0) : clamp01(rawBL2);
+        }
+        if (expressions.blink && expressions.blinkRight && manualCurrent.blinkRight) {
+          const rawBR2 = manualCurrent.blinkRight * blinkFactor;
+          effectiveWeights.blinkRight = expressions.blinkRight.isBinary ? (rawBR2 >= 0.5 ? 1 : 0) : clamp01(rawBR2);
+        }
+
+        const visemeKeys = ['aa', 'ih', 'ou', 'ee', 'oh'];
+        for (let vi = 0; vi < visemeKeys.length; vi++) {
+          const vk = visemeKeys[vi];
+          const vDef = expressions[vk];
+          if (!vDef) continue;
+          const rawV = Math.max(visemes[vk], manualCurrent[vk] || 0) * mouthFactor;
+          effectiveWeights[vk] = vDef.isBinary ? (rawV >= 0.5 ? 1 : 0) : clamp01(rawV);
+        }
+
+        const lookKeys = ['lookUp', 'lookDown', 'lookLeft', 'lookRight'];
+        for (let li = 0; li < lookKeys.length; li++) {
+          const lk = lookKeys[li];
+          const lDef = expressions[lk];
+          if (!lDef) continue;
+          const rawL = Math.max(lookState[lk], (manualCurrent[lk] || 0) * lookAtFactor);
+          effectiveWeights[lk] = lDef.isBinary ? (rawL >= 0.5 ? 1 : 0) : clamp01(rawL);
+        }
+
+        for (let si = 0; si < morphSlots.length; si++) {
+          morphSlots[si].accum = morphSlots[si].base;
+        }
+        textureStates.forEach(function (tst) {
+          tst.curOffsetX = tst.baseOffsetX;
+          tst.curOffsetY = tst.baseOffsetY;
+          tst.curRepeatX = tst.baseRepeatX;
+          tst.curRepeatY = tst.baseRepeatY;
+        });
+
+        for (let ei = 0; ei < allNames.length; ei++) {
+          const eName = allNames[ei];
+          const w = effectiveWeights[eName];
+          if (!w || w <= 0) continue;
+          const def = expressions[eName];
+          for (let mi = 0; mi < def.morphs.length; mi++) {
+            const mb = def.morphs[mi];
+            morphSlots[mb.slotIdx].accum += w * mb.weight;
+          }
+          for (let ci = 0; ci < def.colors.length; ci++) {
+            const cb = def.colors[ci];
+            applyMaterialColorBind(cb.state, cb.type, cb.targetValue, w);
+          }
+          for (let ti = 0; ti < def.textures.length; ti++) {
+            const tb = def.textures[ti];
+            const tst = tb.state;
+            tst.curOffsetX += tb.offset[0] * w;
+            tst.curOffsetY += tb.offset[1] * w;
+            tst.curRepeatX *= 1 + (tb.scale[0] - 1) * w;
+            tst.curRepeatY *= 1 + (tb.scale[1] - 1) * w;
+            tst.dirty = true;
+          }
+        }
+
+        for (let ms = 0; ms < morphSlots.length; ms++) {
+          const slot = morphSlots[ms];
+          slot.mesh.morphTargetInfluences[slot.index] = clamp01(slot.accum);
+        }
+
+        commitMaterialAndTextureStates();
       }
     };
 
@@ -1285,6 +4140,13 @@
             const val = m[keys[k]];
             if (val && val.isTexture) textures.add(val);
           }
+          if (m.uniforms && typeof m.uniforms === 'object') {
+            const uKeys = Object.keys(m.uniforms);
+            for (let u = 0; u < uKeys.length; u++) {
+              const uEntry = m.uniforms[uKeys[u]];
+              if (uEntry && uEntry.value && uEntry.value.isTexture) textures.add(uEntry.value);
+            }
+          }
         }
       }
     });
@@ -1360,6 +4222,8 @@
     const bones = {};
     const nodeMap = {};
     const meshNodeMap = {};
+    const materialMap = {};
+    const materialNameMap = {};
 
     const associations = gltf && gltf.parser && gltf.parser.associations;
     if (associations && typeof associations.forEach === 'function') {
@@ -1371,6 +4235,10 @@
         if (typeof assoc.meshes === 'number') {
           if (!meshNodeMap[assoc.meshes]) meshNodeMap[assoc.meshes] = [];
           meshNodeMap[assoc.meshes].push(obj);
+        }
+        if (typeof assoc.materials === 'number') {
+          if (!materialMap[assoc.materials]) materialMap[assoc.materials] = [];
+          if (materialMap[assoc.materials].indexOf(obj) === -1) materialMap[assoc.materials].push(obj);
         }
       });
     }
@@ -1394,10 +4262,32 @@
           }
         }
       });
+      const legacyThumbSeen = { left: false, right: false };
+      function assignResolvedBone(obj) {
+        if (!obj || !obj.name) return;
+        const m = matchBoneAlias(obj.name);
+        if (!m) return;
+        if (m === 'leftThumbProximal' || m === 'rightThumbProximal') {
+          const side = m === 'leftThumbProximal' ? 'left' : 'right';
+          const metaKey = side + 'ThumbMetacarpal';
+          const isLegacyIntermediate = /thumb[\s_.-]*intermediate/i.test(obj.name);
+          if (isLegacyIntermediate) {
+            legacyThumbSeen[side] = true;
+            if (bones[m] && !bones[metaKey]) {
+              bones[metaKey] = bones[m];
+            }
+            bones[m] = obj;
+            return;
+          }
+          if (legacyThumbSeen[side] && !bones[metaKey]) {
+            bones[metaKey] = obj;
+            return;
+          }
+        }
+        if (!bones[m]) bones[m] = obj;
+      }
       for (let sb = 0; sb < skeletonBones.length; sb++) {
-        const bone = skeletonBones[sb];
-        const m = matchBoneAlias(bone.name);
-        if (m && !bones[m]) bones[m] = bone;
+        assignResolvedBone(skeletonBones[sb]);
       }
       sceneRoot.traverse(function (obj) {
         if (!obj.name || obj.isSkinnedMesh) return;
@@ -1405,12 +4295,25 @@
           if (obj.isMesh) return;
           if (obj.children && obj.children.some(function (ch) { return ch.isSkinnedMesh; })) return;
         }
-        const m2 = matchBoneAlias(obj.name);
-        if (m2 && !bones[m2]) bones[m2] = obj;
+        assignResolvedBone(obj);
       });
     }
 
-    return { bones, nodeMap, meshNodeMap };
+    if (sceneRoot) {
+      sceneRoot.traverse(function (obj) {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (let m = 0; m < mats.length; m++) {
+          const mat = mats[m];
+          if (mat && mat.name) {
+            if (!materialNameMap[mat.name]) materialNameMap[mat.name] = [];
+            if (materialNameMap[mat.name].indexOf(mat) === -1) materialNameMap[mat.name].push(mat);
+          }
+        }
+      });
+    }
+
+    return { bones, nodeMap, meshNodeMap, materialMap, materialNameMap };
   }
 
   function setupFirstPersonVisibility(THREE, modelRoot, bones, firstPersonMeta, nodeMap, meshNodeMap, thirdPersonLayer, firstPersonOnlyLayer, hideHead) {
@@ -1452,6 +4355,8 @@
     const headMeshes = [];
     const fpOnlyMeshes = [];
     const spawnedClones = [];
+    const splitClones = new Map();
+    const cloneSourceMap = splitClones;
 
     for (let m = 0; m < meshes.length; m++) {
       const mesh = meshes[m];
@@ -1529,10 +4434,18 @@
               headMesh.castShadow = mesh.castShadow;
               headMesh.receiveShadow = mesh.receiveShadow;
               headMesh.bind(mesh.skeleton, mesh.bindMatrix);
+              if (mesh.morphTargetInfluences) {
+                headMesh.morphTargetInfluences = mesh.morphTargetInfluences;
+                headMesh.morphTargetDictionary = mesh.morphTargetDictionary;
+              }
               headMesh.layers.set(tpLayer);
               if (mesh.parent) mesh.parent.add(headMesh);
+              if (typeof headMesh.updateMorphTargets === 'function') {
+                headMesh.updateMorphTargets();
+              }
               headMeshes.push(headMesh);
               spawnedClones.push(headMesh);
+              splitClones.set(mesh, headMesh);
             }
           }
         }
@@ -1542,7 +4455,9 @@
     return {
       headMeshes,
       fpOnlyMeshes,
-      spawnedClones
+      spawnedClones,
+      splitClones,
+      cloneSourceMap
     };
   }
 
@@ -1655,6 +4570,133 @@
       right: measureHandAxes('right')
     };
 
+    function measureHandFingers(side) {
+      const sideSign = side === 'left' ? -1 : 1;
+      const handKey = side + 'Hand';
+      const handRest = rest[handKey];
+      const handFwd = handAxes[side].forward.clone();
+
+      let ulnarToRadial = null;
+      const idxKey = side + 'IndexProximal';
+      const midKey = side + 'MiddleProximal';
+      const ringKey = side + 'RingProximal';
+      const litKey = side + 'LittleProximal';
+      const thumbKey = side + 'ThumbMetacarpal';
+      const radialRest = rest[idxKey] || rest[thumbKey] || rest[midKey];
+      const ulnarRest = rest[litKey] || rest[ringKey] || rest[midKey];
+      if (radialRest && ulnarRest && radialRest !== ulnarRest) {
+        const diff = new THREE.Vector3().subVectors(radialRest.worldPos, ulnarRest.worldPos);
+        diff.addScaledVector(handFwd, -diff.dot(handFwd));
+        if (diff.lengthSq() > 1e-8) {
+          ulnarToRadial = diff.normalize();
+        }
+      }
+      if (!ulnarToRadial) {
+        ulnarToRadial = new THREE.Vector3(0, 0, -1);
+        ulnarToRadial.addScaledVector(handFwd, -ulnarToRadial.dot(handFwd));
+        if (ulnarToRadial.lengthSq() > 1e-8) ulnarToRadial.normalize();
+        else ulnarToRadial.set(sideSign, 0, 0);
+      }
+
+      const palmInward = new THREE.Vector3();
+      if (side === 'left') {
+        palmInward.crossVectors(handFwd, ulnarToRadial);
+      } else {
+        palmInward.crossVectors(ulnarToRadial, handFwd);
+      }
+      if (palmInward.lengthSq() > 1e-8) {
+        palmInward.normalize();
+      } else {
+        palmInward.set(0, -1, 0);
+        palmInward.addScaledVector(handFwd, -palmInward.dot(handFwd));
+        if (palmInward.lengthSq() > 1e-8) palmInward.normalize();
+        else palmInward.set(0, 0, -1);
+      }
+
+      const thumbTargetDir = ulnarToRadial.clone().multiplyScalar(-0.75).addScaledVector(palmInward, 0.65);
+      if (thumbTargetDir.lengthSq() > 1e-8) thumbTargetDir.normalize();
+      else thumbTargetDir.copy(palmInward);
+
+      const palmOffsetLocal = new THREE.Vector3();
+      if (handRest) {
+        const midProx = rest[midKey] || rest[idxKey];
+        if (midProx) {
+          const halfVec = new THREE.Vector3().subVectors(midProx.worldPos, handRest.worldPos).multiplyScalar(0.6);
+          palmOffsetLocal.copy(halfVec).applyQuaternion(handRest.invWorldQuat);
+        } else {
+          palmOffsetLocal.copy(handFwd).multiplyScalar(0.045).applyQuaternion(handRest.invWorldQuat);
+        }
+      }
+
+      const chains = {};
+      let boneCount = 0;
+      for (let f = 0; f < FINGER_NAMES.length; f++) {
+        const fname = FINGER_NAMES[f];
+        const defs = FINGER_CHAIN_DEFS[fname];
+        const entries = [];
+        let prevWorldDir = null;
+        for (let d = 0; d < defs.length; d++) {
+          const bKey = side + defs[d].suffix;
+          const bRest = rest[bKey];
+          if (!bRest) continue;
+          let boneDir = null;
+          if (d + 1 < defs.length) {
+            const nextRest = rest[side + defs[d + 1].suffix];
+            if (nextRest) {
+              const v = new THREE.Vector3().subVectors(nextRest.worldPos, bRest.worldPos);
+              if (v.lengthSq() > 1e-8) boneDir = v.normalize();
+            }
+          }
+          if (!boneDir && bRest.bone.children && bRest.bone.children.length > 0) {
+            const childWorld = new THREE.Vector3().setFromMatrixPosition(bRest.bone.children[0].matrixWorld);
+            childWorld.applyMatrix4(invWrapper);
+            const v2 = childWorld.sub(bRest.worldPos);
+            if (v2.lengthSq() > 1e-8) boneDir = v2.normalize();
+          }
+          if (!boneDir) {
+            boneDir = prevWorldDir ? prevWorldDir.clone() : handFwd.clone();
+          }
+          prevWorldDir = boneDir;
+
+          const inwardTarget = fname === 'thumb' ? thumbTargetDir : palmInward;
+          const worldAxis = new THREE.Vector3().crossVectors(boneDir, inwardTarget);
+          if (worldAxis.lengthSq() < 1e-8) {
+            worldAxis.crossVectors(handFwd, inwardTarget);
+          }
+          if (worldAxis.lengthSq() < 1e-8) {
+            worldAxis.copy(ulnarToRadial).multiplyScalar(side === 'left' ? -1 : 1);
+          } else {
+            worldAxis.normalize();
+          }
+
+          const localCurlAxis = worldAxis.clone().applyQuaternion(bRest.invWorldQuat).normalize();
+          entries.push({
+            key: bKey,
+            bone: bRest.bone,
+            restLocalQuat: bRest.localQuat.clone(),
+            localCurlAxis,
+            worldCurlAxis: worldAxis,
+            maxAngle: defs[d].maxAngle
+          });
+          boneCount++;
+        }
+        chains[fname] = entries;
+      }
+
+      return {
+        palmInward,
+        ulnarToRadial,
+        palmOffsetLocal,
+        chains,
+        boneCount
+      };
+    }
+
+    const fingers = {
+      left: measureHandFingers('left'),
+      right: measureHandFingers('right')
+    };
+
     const headY = rest.head ? rest.head.worldPos.y : 1.46;
     const topY = isFinite(box.max.y) ? (box.max.y - floorY) : (headY + 0.18);
     const headSpan = Math.max(0.12, topY - headY);
@@ -1709,8 +4751,198 @@
       footStanceX: Math.max(0.08, footStanceX),
       rest,
       segments,
-      handAxes
+      handAxes,
+      fingers,
+      fingerBoneCount: fingers.left.boneCount + fingers.right.boneCount
     };
+  }
+
+  function inspectGltfCompressionExtensions(input) {
+    const result = { draco: false, meshopt: false, ktx2: false, extensions: [] };
+    if (!input) return result;
+    let bytes;
+    if (input instanceof Uint8Array) {
+      bytes = input;
+    } else if (input instanceof ArrayBuffer) {
+      bytes = new Uint8Array(input);
+    } else if (ArrayBuffer.isView(input)) {
+      bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    } else {
+      return result;
+    }
+    if (bytes.byteLength < 2) return result;
+    let json = null;
+    try {
+      const dec = new TextDecoder('utf-8');
+      if (bytes.byteLength >= 20 && bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46) {
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const chunkLen = dv.getUint32(12, true);
+        const chunkType = dv.getUint32(16, true);
+        if (chunkType === 0x4e4f534a && 20 + chunkLen <= bytes.byteLength) {
+          json = JSON.parse(dec.decode(bytes.subarray(20, 20 + chunkLen)));
+        }
+      } else {
+        let firstNonWs = 0;
+        while (firstNonWs < Math.min(bytes.byteLength, 32) && bytes[firstNonWs] <= 32) firstNonWs++;
+        if (bytes[firstNonWs] === 0x7b) {
+          json = JSON.parse(dec.decode(bytes));
+        }
+      }
+    } catch (_err) {
+      return result;
+    }
+    if (!json || typeof json !== 'object') return result;
+    const seen = {};
+    const lists = [json.extensionsUsed, json.extensionsRequired];
+    for (let i = 0; i < lists.length; i++) {
+      const arr = lists[i];
+      if (!Array.isArray(arr)) continue;
+      for (let j = 0; j < arr.length; j++) {
+        if (typeof arr[j] === 'string' && !seen[arr[j]]) {
+          seen[arr[j]] = true;
+          result.extensions.push(arr[j]);
+        }
+      }
+    }
+    result.draco = !!seen.KHR_draco_mesh_compression;
+    result.meshopt = !!seen.EXT_meshopt_compression;
+    result.ktx2 = !!seen.KHR_texture_basisu;
+    return result;
+  }
+
+  const EXPLICIT_TOGGLE_RE = /^(toggle|prop|accessory)[_\-\s]+(.+)$/i;
+  const PRIMARY_MESH_RE = /(?:^|[_\-\s.])(body|skin|torso|base|face|head|eye|eyes|eyelash|eyelashes|eyebrow|eyebrows|brow|brows|mouth|teeth|tongue|hair|bangs|scalp|cornea|iris|sclera|avatar|wear|cloth|clothes|outfit|dress|shirt|pants|skirt|shoes|socks|glove|gloves)(?:$|[_\-\s.\d])/i;
+
+  function formatToggleLabel(rawName) {
+    if (!rawName || typeof rawName !== 'string') return 'Accessory';
+    const stripped = rawName.replace(/^(toggle|prop|accessory)[_\-\s]+/i, '');
+    const spaced = stripped
+      .replace(/[_-]+/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return spaced || rawName.trim();
+  }
+
+  function discoverAvatarToggles(modelRoot, bones, fpState, mtoonRuntime) {
+    if (!modelRoot) return [];
+    const mappedBones = new Set();
+    if (bones && typeof bones === 'object') {
+      const bk = Object.keys(bones);
+      for (let i = 0; i < bk.length; i++) {
+        if (bones[bk[i]]) mappedBones.add(bones[bk[i]]);
+      }
+    }
+    const spawnedSet = new Set(fpState && Array.isArray(fpState.spawnedClones) ? fpState.spawnedClones : []);
+    const cloneSourceMap = fpState && fpState.cloneSourceMap ? fpState.cloneSourceMap : null;
+    const outlineByMesh = mtoonRuntime && mtoonRuntime.outlineByMesh ? mtoonRuntime.outlineByMesh : null;
+
+    function isMToonOutlineObj(o) {
+      return Boolean(o && o.userData && o.userData.awMToonOutline);
+    }
+
+    function containsHumanoidBone(node) {
+      let found = false;
+      node.traverse(function (o) {
+        if (mappedBones.has(o)) found = true;
+      });
+      return found;
+    }
+
+    function collectLinkedClones(node) {
+      const clones = [];
+      if (!cloneSourceMap) return clones;
+      node.traverse(function (o) {
+        const cl = cloneSourceMap.get(o);
+        if (cl) clones.push(cl);
+      });
+      return clones;
+    }
+
+    function collectLinkedOutlines(node, clones) {
+      const outlines = [];
+      if (!outlineByMesh) return outlines;
+      function addFor(o) {
+        const om = outlineByMesh.get(o);
+        if (om && outlines.indexOf(om) === -1) outlines.push(om);
+      }
+      node.traverse(addFor);
+      for (let ci = 0; ci < clones.length; ci++) {
+        addFor(clones[ci]);
+      }
+      return outlines;
+    }
+
+    const allMeshes = [];
+    modelRoot.traverse(function (o) {
+      if (o.isMesh && !spawnedSet.has(o) && !isMToonOutlineObj(o)) allMeshes.push(o);
+    });
+
+    const usedIds = {};
+    function makeUniqueId(base) {
+      let id = base || 'Toggle';
+      if (!usedIds[id]) {
+        usedIds[id] = 1;
+        return id;
+      }
+      let n = 2;
+      while (usedIds[id + '_' + n]) n++;
+      id = id + '_' + n;
+      usedIds[id] = 1;
+      return id;
+    }
+
+    const entries = [];
+    const coveredNodes = new Set();
+
+    function markCovered(node) {
+      node.traverse(function (o) { coveredNodes.add(o); });
+    }
+
+    modelRoot.traverse(function (obj) {
+      if (obj === modelRoot || spawnedSet.has(obj) || isMToonOutlineObj(obj) || coveredNodes.has(obj)) return;
+      if (!obj.name || !EXPLICIT_TOGGLE_RE.test(obj.name)) return;
+      if (containsHumanoidBone(obj)) return;
+      let hasRenderable = false;
+      obj.traverse(function (ch) {
+        if (ch.isMesh && !spawnedSet.has(ch) && !isMToonOutlineObj(ch)) hasRenderable = true;
+      });
+      if (!hasRenderable) return;
+      if (entries.length >= 16) return;
+      const linkedClones = collectLinkedClones(obj);
+      entries.push({
+        id: makeUniqueId(obj.name.trim()),
+        label: formatToggleLabel(obj.name),
+        node: obj,
+        clones: linkedClones,
+        outlines: collectLinkedOutlines(obj, linkedClones),
+        visible: obj.visible !== false
+      });
+      markCovered(obj);
+    });
+
+    if (allMeshes.length > 1 && entries.length < 16) {
+      for (let m = 0; m < allMeshes.length; m++) {
+        if (entries.length >= 16) break;
+        const mesh = allMeshes[m];
+        if (coveredNodes.has(mesh)) continue;
+        const rawName = (mesh.name || '').trim();
+        if (!rawName || PRIMARY_MESH_RE.test(rawName)) continue;
+        if (containsHumanoidBone(mesh)) continue;
+        const meshClones = collectLinkedClones(mesh);
+        entries.push({
+          id: makeUniqueId(rawName),
+          label: formatToggleLabel(rawName),
+          node: mesh,
+          clones: meshClones,
+          outlines: collectLinkedOutlines(mesh, meshClones),
+          visible: mesh.visible !== false
+        });
+        markCovered(mesh);
+      }
+    }
+
+    return entries;
   }
 
   function registerComponents(AF, THREE) {
@@ -1729,6 +4961,84 @@
     const _fwdAxis = new THREE.Vector3(0, 0, -1);
     const _rightAxis = new THREE.Vector3(1, 0, 0);
 
+    const DRACO_DECODER_PATH = 'https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/libs/draco/gltf/';
+    const KTX2_TRANSCODER_PATH = 'https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/libs/basis/';
+    const MESHOPT_DECODER_URL = 'https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.js';
+    const MESHOPT_DECODER_SRI = 'sha384-8/5Wd41XTwfxh0YUoXTP6pxOoJ3aAY0FGLn2Q5ydAGcE/3eVYw68jYqJW4k6vizi';
+
+    let sharedDracoLoader = null;
+    const sharedKtx2Loaders = new WeakMap();
+    let meshoptLoadPromise = null;
+
+    function getSharedDracoLoader() {
+      if (sharedDracoLoader) return sharedDracoLoader;
+      if (typeof THREE.DRACOLoader !== 'function') return null;
+      const dl = new THREE.DRACOLoader();
+      dl.setDecoderPath(DRACO_DECODER_PATH);
+      sharedDracoLoader = dl;
+      return dl;
+    }
+
+    function getSharedKtx2Loader(sceneEl) {
+      if (typeof THREE.KTX2Loader !== 'function') return null;
+      const renderer = sceneEl && sceneEl.renderer ? sceneEl.renderer : null;
+      if (renderer) {
+        const cached = sharedKtx2Loaders.get(renderer);
+        if (cached) return cached;
+      }
+      const kl = new THREE.KTX2Loader();
+      kl.setTranscoderPath(KTX2_TRANSCODER_PATH);
+      if (renderer) {
+        try {
+          kl.detectSupport(renderer);
+        } catch (_err) {
+        }
+        sharedKtx2Loaders.set(renderer, kl);
+      }
+      return kl;
+    }
+
+    function ensureMeshoptDecoder() {
+      const g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {});
+      const existing = THREE.MeshoptDecoder || g.MeshoptDecoder;
+      if (existing) {
+        return existing.ready ? existing.ready.then(function () { return existing; }) : Promise.resolve(existing);
+      }
+      if (meshoptLoadPromise) return meshoptLoadPromise;
+      if (typeof document === 'undefined' || !document.head) {
+        return Promise.reject(new Error('MeshoptDecoder unavailable in non-DOM environment'));
+      }
+      meshoptLoadPromise = new Promise(function (resolve, reject) {
+        const script = document.createElement('script');
+        script.src = MESHOPT_DECODER_URL;
+        script.integrity = MESHOPT_DECODER_SRI;
+        script.crossOrigin = 'anonymous';
+        script.async = true;
+        script.onload = function () {
+          const dec = THREE.MeshoptDecoder || g.MeshoptDecoder;
+          if (!dec) {
+            meshoptLoadPromise = null;
+            reject(new Error('MeshoptDecoder script did not expose MeshoptDecoder'));
+            return;
+          }
+          if (dec.ready && typeof dec.ready.then === 'function') {
+            dec.ready.then(function () { resolve(dec); }, function (err) {
+              meshoptLoadPromise = null;
+              reject(err);
+            });
+          } else {
+            resolve(dec);
+          }
+        };
+        script.onerror = function () {
+          meshoptLoadPromise = null;
+          reject(new Error('Failed to fetch MeshoptDecoder script'));
+        };
+        document.head.appendChild(script);
+      });
+      return meshoptLoadPromise;
+    }
+
     function createVrmAwareLoader() {
       const loader = new THREE.GLTFLoader();
       const vrmExts = ['VRM', 'VRMC_vrm', 'VRMC_materials_mtoon', 'VRMC_springBone', 'VRMC_springBone_extended_collider', 'VRMC_node_constraint'];
@@ -1738,6 +5048,47 @@
         })(vrmExts[i]);
       }
       return loader;
+    }
+
+    function createConfiguredLoader(sceneEl, compFlags) {
+      const loader = createVrmAwareLoader();
+      if (!compFlags) return Promise.resolve(loader);
+      const tasks = [];
+
+      if (compFlags.draco) {
+        const dl = getSharedDracoLoader();
+        if (dl && typeof loader.setDRACOLoader === 'function') {
+          loader.setDRACOLoader(dl);
+        } else if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[aw-avatar] KHR_draco_mesh_compression requested but DRACOLoader is unavailable.');
+        }
+      }
+
+      if (compFlags.ktx2) {
+        const kl = getSharedKtx2Loader(sceneEl);
+        if (kl && typeof loader.setKTX2Loader === 'function') {
+          loader.setKTX2Loader(kl);
+        } else if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[aw-avatar] KHR_texture_basisu requested but KTX2Loader is unavailable.');
+        }
+      }
+
+      if (compFlags.meshopt) {
+        tasks.push(
+          ensureMeshoptDecoder().then(function (dec) {
+            if (dec && typeof loader.setMeshoptDecoder === 'function') {
+              loader.setMeshoptDecoder(dec);
+            }
+          }).catch(function (err) {
+            if (typeof console !== 'undefined' && console.warn) {
+              console.warn('[aw-avatar] Failed to load MeshoptDecoder:', err && err.message ? err.message : err);
+            }
+          })
+        );
+      }
+
+      if (tasks.length === 0) return Promise.resolve(loader);
+      return Promise.all(tasks).then(function () { return loader; });
     }
 
     function parseSelectorProp(val) {
@@ -1759,11 +5110,15 @@
       maxAvatars: 16,
       maxJointsPerAvatar: 160,
       stepHz: 90,
-      maxDistance: 22
+      maxDistance: 22,
+      handColliders: true
     };
+    const HAND_COLLIDER_RADIUS_BASE = 0.065;
+    const HAND_COLLIDER_RANGE = 1.5;
     const springScenes = new WeakMap();
     const springCamPos = new THREE.Vector3();
     const springAvatarPos = new THREE.Vector3();
+    const springHandTmp = new THREE.Vector3();
 
     function getSpringSceneState(sceneEl) {
       if (!sceneEl) return null;
@@ -1773,12 +5128,89 @@
           budget: Object.assign({}, DEFAULT_SPRING_BUDGET),
           avatars: new Set(),
           activeSet: new Set(),
+          handColliders: new Map(),
           lastScheduleTime: -1,
           activeJoints: 0
         };
         springScenes.set(sceneEl, st);
       }
       return st;
+    }
+
+    function updateAvatarHandColliders(sceneEl, avatarComp) {
+      const st = getSpringSceneState(sceneEl);
+      if (!st || !avatarComp) return;
+      if (avatarComp._standProxy || avatarComp._mirrorHidden || !avatarComp._wrapper || !avatarComp.el.object3D || !avatarComp.el.object3D.visible) {
+        st.handColliders.delete(avatarComp);
+        return;
+      }
+      let rec = st.handColliders.get(avatarComp);
+      if (!rec) {
+        rec = {
+          left: { active: false, pos: new THREE.Vector3(), radius: HAND_COLLIDER_RADIUS_BASE },
+          right: { active: false, pos: new THREE.Vector3(), radius: HAND_COLLIDER_RADIUS_BASE }
+        };
+        st.handColliders.set(avatarComp, rec);
+      }
+      const scale = Math.max(0.25, Math.min(2.5, avatarComp._scale || 1));
+      const radius = HAND_COLLIDER_RADIUS_BASE * scale;
+      const sides = ['left', 'right'];
+      for (let i = 0; i < sides.length; i++) {
+        const side = sides[i];
+        const slot = rec[side];
+        slot.radius = radius;
+        const handBone = avatarComp._bones && avatarComp._bones[side + 'Hand'];
+        const ctrlEl = side === 'left' ? avatarComp._leftEl : avatarComp._rightEl;
+        const tracked = side === 'left' ? avatarComp._trackedLeft : avatarComp._trackedRight;
+        if (handBone) {
+          handBone.updateMatrixWorld(false);
+          const fingerInfo = avatarComp._bind && avatarComp._bind.fingers && avatarComp._bind.fingers[side];
+          if (fingerInfo && fingerInfo.palmOffsetLocal && fingerInfo.palmOffsetLocal.lengthSq() > 1e-8) {
+            slot.pos.copy(fingerInfo.palmOffsetLocal).applyMatrix4(handBone.matrixWorld);
+          } else {
+            slot.pos.setFromMatrixPosition(handBone.matrixWorld);
+          }
+          slot.active = true;
+        } else if (tracked && ctrlEl && ctrlEl.object3D) {
+          ctrlEl.object3D.updateMatrixWorld(false);
+          slot.pos.setFromMatrixPosition(ctrlEl.object3D.matrixWorld);
+          slot.active = true;
+        } else {
+          slot.active = false;
+        }
+      }
+    }
+
+    function unregisterAvatarHandColliders(sceneEl, avatarComp) {
+      const st = getSpringSceneState(sceneEl);
+      if (st && avatarComp) st.handColliders.delete(avatarComp);
+    }
+
+    function gatherNearbyHandColliders(st, avatarComp, outList) {
+      outList.length = 0;
+      if (!st || !st.budget.handColliders || st.handColliders.size === 0) return outList;
+      let centerRef = null;
+      if (avatarComp._bones && avatarComp._bones.head) {
+        avatarComp._bones.head.updateMatrixWorld(false);
+        centerRef = springHandTmp.setFromMatrixPosition(avatarComp._bones.head.matrixWorld);
+      } else if (avatarComp._wrapper) {
+        centerRef = springHandTmp.setFromMatrixPosition(avatarComp._wrapper.matrixWorld);
+      }
+      const maxRange = HAND_COLLIDER_RANGE + (avatarComp._scale || 1) * 0.6;
+      const maxRangeSq = maxRange * maxRange;
+      st.handColliders.forEach(function (rec) {
+        if (rec.left.active) {
+          if (!centerRef || rec.left.pos.distanceToSquared(centerRef) <= maxRangeSq) {
+            outList.push(rec.left);
+          }
+        }
+        if (rec.right.active) {
+          if (!centerRef || rec.right.pos.distanceToSquared(centerRef) <= maxRangeSq) {
+            outList.push(rec.right);
+          }
+        }
+      });
+      return outList;
     }
 
     function registerSpringAvatar(sceneEl, avatarComp) {
@@ -1857,6 +5289,9 @@
       if (typeof opts.maxDistance === 'number' && Number.isFinite(opts.maxDistance)) {
         st.budget.maxDistance = Math.max(2, Math.min(100, opts.maxDistance));
       }
+      if (typeof opts.handColliders === 'boolean') {
+        st.budget.handColliders = opts.handColliders;
+      }
       st.lastScheduleTime = -1;
     };
 
@@ -1872,7 +5307,8 @@
           registeredAvatars: 0,
           activeAvatars: 0,
           activeJoints: 0,
-          totalJoints: 0
+          totalJoints: 0,
+          activeHandColliders: 0
         });
       }
       let totalJoints = 0;
@@ -1886,16 +5322,119 @@
           activeJoints += av._springBones.activeJointCount;
         }
       });
+      let activeHandColliders = 0;
+      if (st.budget.handColliders) {
+        st.handColliders.forEach(function (rec) {
+          if (rec.left.active) activeHandColliders++;
+          if (rec.right.active) activeHandColliders++;
+        });
+      }
       return {
         enabled: st.budget.enabled,
         maxAvatars: st.budget.maxAvatars,
         maxJointsPerAvatar: st.budget.maxJointsPerAvatar,
         stepHz: st.budget.stepHz,
         maxDistance: st.budget.maxDistance,
+        handColliders: st.budget.handColliders,
         registeredAvatars: st.avatars.size,
         activeAvatars,
         activeJoints,
-        totalJoints
+        totalJoints,
+        activeHandColliders
+      };
+    };
+
+
+    const DEFAULT_MTOON_BUDGET = {
+      outlinesEnabled: true,
+      uvAnimEnabled: true
+    };
+    const mtoonScenes = new WeakMap();
+
+    function getMToonSceneState(sceneEl) {
+      if (!sceneEl) return null;
+      let st = mtoonScenes.get(sceneEl);
+      if (!st) {
+        st = {
+          budget: Object.assign({}, DEFAULT_MTOON_BUDGET),
+          avatars: new Set()
+        };
+        mtoonScenes.set(sceneEl, st);
+      }
+      return st;
+    }
+
+    function applyMToonBudgetToAvatar(av, budget) {
+      if (!av || !av._mtoon) return;
+      const showOutlines = budget ? budget.outlinesEnabled !== false : true;
+      const list = av._mtoon.outlineMeshes;
+      for (let i = 0; i < list.length; i++) {
+        list[i].visible = showOutlines && !(list[i].userData && list[i].userData.awToggleHidden);
+      }
+    }
+
+    function registerMToonAvatar(sceneEl, avatarComp) {
+      const st = getMToonSceneState(sceneEl);
+      if (st && avatarComp) {
+        st.avatars.add(avatarComp);
+        applyMToonBudgetToAvatar(avatarComp, st.budget);
+      }
+    }
+
+    function unregisterMToonAvatar(sceneEl, avatarComp) {
+      const st = getMToonSceneState(sceneEl);
+      if (st && avatarComp) {
+        st.avatars.delete(avatarComp);
+      }
+    }
+
+    mtoon.setBudget = function (sceneEl, opts) {
+      const st = getMToonSceneState(sceneEl);
+      if (!st || !opts || typeof opts !== 'object') return;
+      if (typeof opts.outlinesEnabled === 'boolean') st.budget.outlinesEnabled = opts.outlinesEnabled;
+      if (typeof opts.uvAnimEnabled === 'boolean') st.budget.uvAnimEnabled = opts.uvAnimEnabled;
+      st.avatars.forEach(function (av) {
+        applyMToonBudgetToAvatar(av, st.budget);
+      });
+    };
+
+    mtoon.getBudget = function (sceneEl) {
+      const st = getMToonSceneState(sceneEl);
+      return st ? Object.assign({}, st.budget) : Object.assign({}, DEFAULT_MTOON_BUDGET);
+    };
+
+    mtoon.getStats = function (sceneEl) {
+      const st = getMToonSceneState(sceneEl);
+      if (!st) {
+        return Object.assign({}, DEFAULT_MTOON_BUDGET, {
+          registeredAvatars: 0,
+          materials: 0,
+          outlines: 0,
+          visibleOutlines: 0,
+          uvAnimMaterials: 0
+        });
+      }
+      let materials = 0;
+      let outlines = 0;
+      let visibleOutlines = 0;
+      let uvAnimMaterials = 0;
+      st.avatars.forEach(function (av) {
+        if (!av || !av._mtoon) return;
+        materials += av._mtoon.materials.length;
+        outlines += av._mtoon.outlineMeshes.length;
+        for (let i = 0; i < av._mtoon.outlineMeshes.length; i++) {
+          if (av._mtoon.outlineMeshes[i].visible) visibleOutlines++;
+        }
+        uvAnimMaterials += av._mtoon.uvAnimMaterials.length;
+      });
+      return {
+        outlinesEnabled: st.budget.outlinesEnabled,
+        uvAnimEnabled: st.budget.uvAnimEnabled,
+        registeredAvatars: st.avatars.size,
+        materials,
+        outlines,
+        visibleOutlines,
+        uvAnimMaterials
       };
     };
 
@@ -1932,6 +5471,28 @@
           this._fpState = null;
           this._constraints = [];
           this._springBones = null;
+          this._mtoon = null;
+          this._expressions = null;
+          this._pendingExpression = null;
+          this._pendingLookTarget = null;
+          this._animMixer = null;
+          this._animationTrackCount = 0;
+          this._toggles = [];
+          this._nearbyHandColliders = [];
+          this._handState = {
+            left: {
+              gesture: 'neutral',
+              source: 'gesture',
+              target: Object.assign({}, HAND_GESTURES.neutral),
+              current: Object.assign({}, HAND_GESTURES.neutral)
+            },
+            right: {
+              gesture: 'neutral',
+              source: 'gesture',
+              target: Object.assign({}, HAND_GESTURES.neutral),
+              current: Object.assign({}, HAND_GESTURES.neutral)
+            }
+          };
           this._format = 'none';
           this._isFallback = false;
           this._scale = 1;
@@ -2057,6 +5618,14 @@
         },
 
         _clearCurrentModel: function () {
+          if (this._animMixer) {
+            this._animMixer.stopAllAction();
+            if (this._modelRoot) this._animMixer.uncacheRoot(this._modelRoot);
+            this._animMixer = null;
+          }
+          this._animationTrackCount = 0;
+          this._toggles = [];
+          unregisterAvatarHandColliders(this.el.sceneEl, this);
           if (this._modelRoot) {
             if (this._modelRoot.parent) this._modelRoot.parent.remove(this._modelRoot);
             disposeObject3D(this._modelRoot);
@@ -2070,6 +5639,11 @@
             unregisterSpringAvatar(this.el.sceneEl, this);
             this._springBones = null;
           }
+          if (this._mtoon) {
+            unregisterMToonAvatar(this.el.sceneEl, this);
+            this._mtoon = null;
+          }
+          this._expressions = null;
           this._hasBodyYaw = false;
         },
 
@@ -2083,25 +5657,54 @@
             return;
           }
 
-          this._loader.load(
-            url,
-            function onLoad(gltf) {
+          function handleLoaded(gltf) {
+            if (gen !== self._loadGen) {
+              if (gltf && gltf.scene) disposeObject3D(gltf.scene);
+              return;
+            }
+            const json = (gltf && gltf.parser && gltf.parser.json) ? gltf.parser.json : null;
+            const parsedMToon = parseMToonFromGltfJson(json);
+            if (parsedMToon.count === 0) {
+              self._onGltfLoaded(url, gltf, parsedMToon, null);
+              return;
+            }
+            loadMToonTextures(THREE, gltf, parsedMToon).then(function (resolvedTextures) {
               if (gen !== self._loadGen) {
                 if (gltf && gltf.scene) disposeObject3D(gltf.scene);
                 return;
               }
-              self._onGltfLoaded(url, gltf);
-            },
-            undefined,
-            function onError(err) {
+              self._onGltfLoaded(url, gltf, parsedMToon, resolvedTextures);
+            });
+          }
+
+          function handleError(err) {
+            if (gen !== self._loadGen) return;
+            const reason = (err && err.message) ? err.message : 'load-error';
+            self._activateRobot(url, true, reason);
+          }
+
+          if (typeof fetch !== 'function') {
+            this._loader.load(url, handleLoaded, undefined, handleError);
+            return;
+          }
+
+          fetch(url).then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.arrayBuffer();
+          }).then(function (buffer) {
+            if (gen !== self._loadGen) return;
+            const comp = inspectGltfCompressionExtensions(buffer);
+            return createConfiguredLoader(self.el.sceneEl, comp).then(function (loader) {
               if (gen !== self._loadGen) return;
-              const reason = (err && err.message) ? err.message : 'load-error';
-              self._activateRobot(url, true, reason);
-            }
-          );
+              const resourcePath = THREE.LoaderUtils && typeof THREE.LoaderUtils.extractUrlBase === 'function'
+                ? THREE.LoaderUtils.extractUrlBase(url)
+                : '';
+              loader.parse(buffer, resourcePath, handleLoaded, handleError);
+            });
+          }).catch(handleError);
         },
 
-        _onGltfLoaded: function (src, gltf) {
+        _onGltfLoaded: function (src, gltf, preParsedMToon, resolvedMToonTextures) {
           const sceneRoot = gltf && (gltf.scene || (gltf.scenes && gltf.scenes[0]));
           if (!sceneRoot) {
             this._activateRobot(src, true, 'empty-scene');
@@ -2144,6 +5747,15 @@
             registerSpringAvatar(this.el.sceneEl, this);
           }
 
+          const parsedMToon = preParsedMToon || parseMToonFromGltfJson(json);
+          this._mtoon = applyMToonMaterialsToModel(
+            THREE,
+            this._modelRoot,
+            gltf,
+            parsedMToon,
+            resolvedMToonTextures || { srgb: {}, linear: {} }
+          );
+
           this._fpState = setupFirstPersonVisibility(
             THREE,
             this._modelRoot,
@@ -2156,6 +5768,35 @@
             this.data.firstPersonHide
           );
 
+          if (this._mtoon) {
+            attachMToonOutlinesToModel(THREE, this._modelRoot, this._mtoon, this._fpState);
+            remapMaterialMapsForMToon(resolved.materialMap, resolved.materialNameMap, this._mtoon);
+            registerMToonAvatar(this.el.sceneEl, this);
+          }
+
+          this._expressions = buildRuntimeExpressions(
+            THREE,
+            parseExpressionsFromGltfJson(json),
+            parseLookAtFromGltfJson(json),
+            this._bones,
+            this._bind,
+            resolved.nodeMap,
+            resolved.meshNodeMap,
+            resolved.materialMap,
+            resolved.materialNameMap,
+            this._fpState ? this._fpState.splitClones : null,
+            this._mtoon ? this._mtoon.outlineBySurface : null
+          );
+          if (this._pendingExpression) {
+            this._expressions.setExpression(this._pendingExpression.name, this._pendingExpression.weight);
+          }
+          if (this._pendingLookTarget) {
+            this._expressions.setLookTarget(this._pendingLookTarget);
+          }
+
+          this._setupNonHumanoidAnimations(gltf);
+          this._toggles = discoverAvatarToggles(this._modelRoot, this._bones, this._fpState, this._mtoon);
+
           this._applyScale();
 
           this.el.emit('aw-avatar-loaded', {
@@ -2163,7 +5804,14 @@
             format: this._format,
             isFallback: false,
             boneCount: Object.keys(this._bones).length,
+            fingerBoneCount: this._bind.fingerBoneCount || 0,
             springJointCount: this._springBones ? this._springBones.joints.length : 0,
+            mtoonMaterialCount: this._mtoon ? this._mtoon.materials.length : 0,
+            mtoonOutlineCount: this._mtoon ? this._mtoon.outlineMeshes.length : 0,
+            expressionCount: this._expressions ? this._expressions.count : 0,
+            lookAtType: this._expressions ? this._expressions.lookAtType : 'none',
+            animationTrackCount: this._animationTrackCount,
+            toggleCount: this._toggles.length,
             eyeHeight: this._bind.eyeHeight,
             scale: this._scale
           }, true);
@@ -2247,6 +5895,282 @@
           if (this._springBones) this._springBones.reset();
         },
 
+        setExpression: function (name, weight) {
+          if (!name || typeof name !== 'string' || name === 'neutral') {
+            return this.clearExpressions();
+          }
+          const w = weight === undefined ? 1 : clamp01(Number(weight) || 0);
+          if (w <= 0) {
+            if (this._pendingExpression && this._pendingExpression.name === name) {
+              this._pendingExpression = null;
+            }
+          } else {
+            this._pendingExpression = { name, weight: w };
+          }
+          const ok = this._expressions ? this._expressions.setExpression(name, w) : false;
+          this.el.emit('aw-avatar-expression-change', {
+            activeExpression: this._expressions ? this._expressions.getActiveExpression() : (this._pendingExpression ? this._pendingExpression.name : null),
+            activeWeight: this._expressions ? this._expressions.getActiveWeight() : (this._pendingExpression ? this._pendingExpression.weight : 0)
+          }, true);
+          return ok;
+        },
+
+        clearExpressions: function () {
+          this._pendingExpression = null;
+          if (this._expressions) this._expressions.clearExpressions();
+          this.el.emit('aw-avatar-expression-change', {
+            activeExpression: null,
+            activeWeight: 0
+          }, true);
+          return true;
+        },
+
+        getExpressions: function () {
+          if (!this._expressions) {
+            return { preset: [], custom: [], all: [] };
+          }
+          return {
+            preset: this._expressions.presetNames.slice(),
+            custom: this._expressions.customNames.slice(),
+            all: this._expressions.allNames.slice()
+          };
+        },
+
+        setVisemes: function (visemeMap) {
+          if (this._expressions) this._expressions.setVisemes(visemeMap);
+        },
+
+        setLookTarget: function (vec3OrNull) {
+          this._pendingLookTarget = vec3OrNull || null;
+          if (this._expressions) this._expressions.setLookTarget(vec3OrNull);
+        },
+
+        getExpressionState: function () {
+          if (!this._expressions) {
+            return {
+              activeExpression: this._pendingExpression ? this._pendingExpression.name : null,
+              activeWeight: this._pendingExpression ? this._pendingExpression.weight : 0,
+              manual: {},
+              visemes: { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 },
+              blink: 0,
+              lookAt: { type: 'none', yaw: 0, pitch: 0, target: null },
+              weights: {}
+            };
+          }
+          return this._expressions.getState();
+        },
+
+        _setupNonHumanoidAnimations: function (gltf) {
+          this._animMixer = null;
+          this._animationTrackCount = 0;
+          if (!gltf || !Array.isArray(gltf.animations) || gltf.animations.length === 0) return;
+          if (typeof THREE.AnimationMixer !== 'function' || !THREE.PropertyBinding) return;
+
+          const forbiddenNodes = new Set();
+          forbiddenNodes.add(this._modelRoot);
+          if (this._bones) {
+            const bKeys = Object.keys(this._bones);
+            for (let i = 0; i < bKeys.length; i++) {
+              const b = this._bones[bKeys[i]];
+              if (b) forbiddenNodes.add(b);
+            }
+            if (this._bones.hips) {
+              let anc = this._bones.hips.parent;
+              while (anc && anc !== this._modelRoot) {
+                forbiddenNodes.add(anc);
+                anc = anc.parent;
+              }
+            }
+          }
+          if (this._springBones && Array.isArray(this._springBones.joints)) {
+            for (let s = 0; s < this._springBones.joints.length; s++) {
+              const jt = this._springBones.joints[s];
+              if (jt && jt.bone) forbiddenNodes.add(jt.bone);
+            }
+          }
+          if (this._constraints) {
+            for (let c = 0; c < this._constraints.length; c++) {
+              if (this._constraints[c] && this._constraints[c].dst) {
+                forbiddenNodes.add(this._constraints[c].dst);
+              }
+            }
+          }
+
+          let mixer = null;
+          let trackTotal = 0;
+          for (let a = 0; a < gltf.animations.length; a++) {
+            const clip = gltf.animations[a];
+            if (!clip || !Array.isArray(clip.tracks) || clip.tracks.length === 0) continue;
+            const keptTracks = [];
+            for (let t = 0; t < clip.tracks.length; t++) {
+              const track = clip.tracks[t];
+              if (!track || typeof track.name !== 'string') continue;
+              let targetNode;
+              try {
+                const parsedTrack = THREE.PropertyBinding.parseTrackName(track.name);
+                targetNode = parsedTrack && parsedTrack.nodeName
+                  ? THREE.PropertyBinding.findNode(this._modelRoot, parsedTrack.nodeName)
+                  : this._modelRoot;
+              } catch (_err) {
+                targetNode = null;
+              }
+              if (!targetNode || forbiddenNodes.has(targetNode)) continue;
+              keptTracks.push(track);
+            }
+            if (keptTracks.length > 0) {
+              if (!mixer) mixer = new THREE.AnimationMixer(this._modelRoot);
+              const filteredClip = new THREE.AnimationClip(clip.name || ('anim_' + a), clip.duration, keptTracks);
+              mixer.clipAction(filteredClip).play();
+              trackTotal += keptTracks.length;
+            }
+          }
+          this._animMixer = mixer;
+          this._animationTrackCount = trackTotal;
+        },
+
+        setHandGesture: function (side, gesture) {
+          if (typeof gesture !== 'string') return false;
+          const canonical = HAND_GESTURE_LOOKUP[gesture.trim().toLowerCase()];
+          if (!canonical) return false;
+          const preset = HAND_GESTURES[canonical];
+          const sides = side === 'both' ? ['left', 'right'] : (side === 'left' || side === 'right' ? [side] : []);
+          if (sides.length === 0) return false;
+          for (let i = 0; i < sides.length; i++) {
+            const s = sides[i];
+            const st = this._handState[s];
+            st.gesture = canonical;
+            st.source = 'gesture';
+            for (let f = 0; f < FINGER_NAMES.length; f++) {
+              const fn = FINGER_NAMES[f];
+              st.target[fn] = preset[fn];
+            }
+            this.el.emit('aw-avatar-gesture', {
+              side: s,
+              gesture: canonical,
+              curls: Object.assign({}, st.target)
+            }, true);
+          }
+          return true;
+        },
+
+        setFingerCurls: function (side, curls) {
+          if (!curls || typeof curls !== 'object') return false;
+          const sides = side === 'both' ? ['left', 'right'] : (side === 'left' || side === 'right' ? [side] : []);
+          if (sides.length === 0) return false;
+          for (let i = 0; i < sides.length; i++) {
+            const s = sides[i];
+            const st = this._handState[s];
+            let changed = false;
+            for (let f = 0; f < FINGER_NAMES.length; f++) {
+              const fn = FINGER_NAMES[f];
+              if (typeof curls[fn] === 'number' && Number.isFinite(curls[fn])) {
+                const clamped = Math.max(0, Math.min(1, curls[fn]));
+                if (Math.abs(clamped - st.target[fn]) > 0.005) changed = true;
+                st.target[fn] = clamped;
+              }
+            }
+            if (changed || st.gesture !== 'custom') {
+              st.gesture = 'custom';
+              st.source = 'gesture';
+              if (changed) {
+                this.el.emit('aw-avatar-gesture', {
+                  side: s,
+                  gesture: 'custom',
+                  curls: Object.assign({}, st.target)
+                }, true);
+              }
+            }
+          }
+          return true;
+        },
+
+        getFingerBoneCount: function () {
+          return (this._bind && typeof this._bind.fingerBoneCount === 'number') ? this._bind.fingerBoneCount : 0;
+        },
+
+        getHandState: function () {
+          return {
+            left: {
+              gesture: this._handState.left.gesture,
+              source: this._handState.left.source,
+              curls: Object.assign({}, this._handState.left.current)
+            },
+            right: {
+              gesture: this._handState.right.gesture,
+              source: this._handState.right.source,
+              curls: Object.assign({}, this._handState.right.current)
+            }
+          };
+        },
+
+        getToggles: function () {
+          const out = [];
+          for (let i = 0; i < this._toggles.length; i++) {
+            const t = this._toggles[i];
+            out.push({ id: t.id, label: t.label, visible: t.visible });
+          }
+          return out;
+        },
+
+        getToggleBitmask: function () {
+          let mask = 0;
+          const count = Math.min(16, this._toggles.length);
+          for (let i = 0; i < count; i++) {
+            if (this._toggles[i].visible) mask |= (1 << i);
+          }
+          return mask;
+        },
+
+        _syncToggleVisibility: function (t, vis) {
+          t.visible = vis;
+          t.node.visible = vis;
+          for (let c = 0; c < t.clones.length; c++) {
+            t.clones[c].visible = vis;
+          }
+          if (Array.isArray(t.outlines) && t.outlines.length > 0) {
+            const mtState = getMToonSceneState(this.el.sceneEl);
+            const showOutlines = !mtState || mtState.budget.outlinesEnabled !== false;
+            for (let oi = 0; oi < t.outlines.length; oi++) {
+              t.outlines[oi].userData.awToggleHidden = !vis;
+              t.outlines[oi].visible = vis && showOutlines;
+            }
+          }
+        },
+
+        setToggle: function (id, visible) {
+          if (typeof id !== 'string') return false;
+          const vis = !!visible;
+          for (let i = 0; i < this._toggles.length; i++) {
+            const t = this._toggles[i];
+            if (t.id === id) {
+              const changed = t.visible !== vis;
+              this._syncToggleVisibility(t, vis);
+              if (changed) {
+                this.el.emit('aw-avatar-toggle', {
+                  id: t.id,
+                  visible: vis,
+                  bitmask: this.getToggleBitmask()
+                }, true);
+              }
+              return true;
+            }
+          }
+          return false;
+        },
+
+        applyToggleBitmask: function (bitmask) {
+          if (typeof bitmask !== 'number' || !Number.isInteger(bitmask) || bitmask < 0 || bitmask > 65535) return false;
+          const count = Math.min(16, this._toggles.length);
+          for (let i = 0; i < count; i++) {
+            const vis = Boolean((bitmask >> i) & 1);
+            const t = this._toggles[i];
+            if (t.visible !== vis) {
+              this._syncToggleVisibility(t, vis);
+            }
+          }
+          return true;
+        },
+
         getState: function () {
           return {
             format: this._format,
@@ -2256,8 +6180,16 @@
             trackedLeft: this._trackedLeft,
             trackedRight: this._trackedRight,
             bones: this._bones ? Object.keys(this._bones) : [],
+            fingerBoneCount: this.getFingerBoneCount(),
+            animationTrackCount: this._animationTrackCount,
+            toggleCount: this._toggles.length,
             springJointCount: this._springBones ? this._springBones.joints.length : 0,
-            springActiveJointCount: this._springBones ? this._springBones.activeJointCount : 0
+            springActiveJointCount: this._springBones ? this._springBones.activeJointCount : 0,
+            mtoonMaterialCount: this._mtoon ? this._mtoon.materials.length : 0,
+            mtoonOutlineCount: this._mtoon ? this._mtoon.outlineMeshes.length : 0,
+            expressionCount: this._expressions ? this._expressions.count : 0,
+            lookAtType: this._expressions ? this._expressions.lookAtType : 'none',
+            activeExpression: this._expressions ? this._expressions.getActiveExpression() : null
           };
         },
 
@@ -2397,6 +6329,13 @@
           if (this._format === 'robot') {
             this._wrapper.position.copy(headPos);
             this._wrapper.quaternion.copy(headQuat);
+            const lp = _v4;
+            const lq = _q1;
+            const hasL = this._getLocalPose(this._leftEl, lp, lq);
+            this._trackedLeft = hasL && this._isControllerTracked(this._leftEl, lp);
+            const hasR = this._getLocalPose(this._rightEl, lp, lq);
+            this._trackedRight = hasR && this._isControllerTracked(this._rightEl, lp);
+            updateAvatarHandColliders(this.el.sceneEl, this);
             return;
           }
 
@@ -2529,12 +6468,26 @@
           this._updateArm('left', -1, this._leftEl, chestFwd, chestRight, chestUp, breath, dt);
           this._updateArm('right', 1, this._rightEl, chestFwd, chestRight, chestUp, breath, dt);
 
+          this._updateFingers('left', this._leftEl, dt);
+          this._updateFingers('right', this._rightEl, dt);
+
           this._updateLeg('left', -1, _fwdAxis, _rightAxis);
           this._updateLeg('right', 1, _fwdAxis, _rightAxis);
 
+          if (this._animMixer) {
+            this._animMixer.update(dt);
+          }
+
+          this._wrapper.updateMatrixWorld(true);
+          updateAvatarHandColliders(this.el.sceneEl, this);
+
           if (this._constraints && this._constraints.length > 0) {
-            this._wrapper.updateMatrixWorld(true);
             applyRuntimeConstraints(THREE, this._constraints);
+          }
+
+          if (this._expressions) {
+            this._wrapper.updateMatrixWorld(true);
+            this._expressions.update(dt, this);
           }
 
           if (this._springBones) {
@@ -2549,12 +6502,25 @@
               const allowed = !spState || spState.activeSet.has(this);
               if (allowed && budget.enabled && budget.maxJointsPerAvatar > 0) {
                 if (timeDelta > 250) this._springBones.needsReset = true;
-                this._springBones.step(dt, budget.maxJointsPerAvatar, budget.stepHz);
+                const handCols = gatherNearbyHandColliders(spState, this, this._nearbyHandColliders);
+                this._springBones.step(dt, budget.maxJointsPerAvatar, budget.stepHz, handCols);
               } else {
                 if (this._springBones.wasActive) this._springBones.reset();
                 this._springBones.wasActive = false;
                 this._springBones.activeJointCount = 0;
                 this._springBones.needsReset = true;
+              }
+            }
+          }
+
+          if (this._mtoon && this._mtoon.uvAnimMaterials.length > 0) {
+            const mtState = getMToonSceneState(this.el.sceneEl);
+            const uvEnabled = !mtState || mtState.budget.uvAnimEnabled !== false;
+            if (uvEnabled) {
+              this._mtoon.uvTime += dt;
+              const uMats = this._mtoon.uvAnimMaterials;
+              for (let mi = 0; mi < uMats.length; mi++) {
+                uMats[mi].uniforms.uUvAnimPhase.value = this._mtoon.uvTime;
               }
             }
           }
@@ -2620,6 +6586,133 @@
             } else if (lowerDelta) {
 
               this._setBoneWorldDelta(handKey, lowerDelta);
+            }
+          }
+        },
+
+        _findXrInputSource: function (sideName, ctrlEl) {
+          if (ctrlEl && ctrlEl.components) {
+            const tc = ctrlEl.components['tracked-controls'] || ctrlEl.components['tracked-controls-webxr'];
+            if (tc && tc.controller) return tc.controller;
+          }
+          const xr = this.el.sceneEl && this.el.sceneEl.renderer && this.el.sceneEl.renderer.xr;
+          const session = xr && typeof xr.getSession === 'function' ? xr.getSession() : null;
+          if (session && session.inputSources) {
+            for (let i = 0; i < session.inputSources.length; i++) {
+              const src = session.inputSources[i];
+              if (src && src.handedness === sideName) return src;
+            }
+          }
+          return null;
+        },
+
+        _sampleXrHandCurls: function (inputSource, outCurls) {
+          if (!inputSource || !inputSource.hand) return false;
+          const xr = this.el.sceneEl && this.el.sceneEl.renderer && this.el.sceneEl.renderer.xr;
+          const frame = xr && typeof xr.getFrame === 'function' ? xr.getFrame() : null;
+          const refSpace = xr && typeof xr.getReferenceSpace === 'function' ? xr.getReferenceSpace() : null;
+          if (!frame || !refSpace || typeof frame.getJointPose !== 'function') return false;
+
+          let anyValid = false;
+          const segA = new THREE.Vector3();
+          const segB = new THREE.Vector3();
+          for (let f = 0; f < FINGER_NAMES.length; f++) {
+            const fname = FINGER_NAMES[f];
+            const jNames = XR_HAND_FINGER_JOINTS[fname];
+            const pts = [];
+            for (let j = 0; j < jNames.length; j++) {
+              const space = typeof inputSource.hand.get === 'function' ? inputSource.hand.get(jNames[j]) : inputSource.hand[jNames[j]];
+              if (!space) continue;
+              const pose = frame.getJointPose(space, refSpace);
+              if (pose && pose.transform && pose.transform.position) {
+                const p = pose.transform.position;
+                pts.push(new THREE.Vector3(p.x, p.y, p.z));
+              }
+            }
+            if (pts.length >= 3) {
+              let bendSum = 0;
+              for (let k = 0; k < pts.length - 2; k++) {
+                segA.subVectors(pts[k + 1], pts[k]);
+                segB.subVectors(pts[k + 2], pts[k + 1]);
+                if (segA.lengthSq() > 1e-10 && segB.lengthSq() > 1e-10) {
+                  segA.normalize();
+                  segB.normalize();
+                  bendSum += Math.acos(Math.max(-1, Math.min(1, segA.dot(segB))));
+                }
+              }
+              const maxBend = fname === 'thumb' ? 1.3 : 2.4;
+              outCurls[fname] = Math.max(0, Math.min(1, bendSum / maxBend));
+              anyValid = true;
+            }
+          }
+          return anyValid;
+        },
+
+        _sampleGamepadCurls: function (inputSource, outCurls) {
+          const gp = inputSource && inputSource.gamepad;
+          if (!gp || !gp.buttons || gp.buttons.length === 0) return false;
+          const btns = gp.buttons;
+          const trig = btns[0];
+          const grip = btns[1];
+          const indexVal = trig ? Math.max(Number(trig.value) || 0, trig.pressed ? 1 : (trig.touched ? 0.25 : 0)) : 0;
+          const gripVal = grip ? Math.max(Number(grip.value) || 0, grip.pressed ? 1 : (grip.touched ? 0.25 : 0)) : 0;
+          let thumbVal = 0.05;
+          for (let b = 3; b <= 5; b++) {
+            const bt = btns[b];
+            if (!bt) continue;
+            if (bt.pressed) {
+              thumbVal = Math.max(thumbVal, 0.85);
+            } else if (bt.touched) {
+              thumbVal = Math.max(thumbVal, 0.45);
+            }
+          }
+          outCurls.thumb = Math.max(0, Math.min(1, thumbVal));
+          outCurls.index = Math.max(0, Math.min(1, indexVal));
+          outCurls.middle = Math.max(0, Math.min(1, gripVal));
+          outCurls.ring = Math.max(0, Math.min(1, gripVal));
+          outCurls.little = Math.max(0, Math.min(1, gripVal));
+          return true;
+        },
+
+        _updateFingers: function (sideName, ctrlEl, dt) {
+          const st = this._handState[sideName];
+          const desired = {
+            thumb: st.target.thumb,
+            index: st.target.index,
+            middle: st.target.middle,
+            ring: st.target.ring,
+            little: st.target.little
+          };
+          let source = 'gesture';
+          if (!this._standProxy) {
+            const inputSource = this._findXrInputSource(sideName, ctrlEl);
+            if (inputSource && this._sampleXrHandCurls(inputSource, desired)) {
+              source = 'xr-hand';
+            } else if (inputSource && this._sampleGamepadCurls(inputSource, desired)) {
+              source = 'gamepad';
+            }
+          }
+          st.source = source;
+
+          const alpha = 1 - Math.exp(-16 * dt);
+          for (let f = 0; f < FINGER_NAMES.length; f++) {
+            const fn = FINGER_NAMES[f];
+            st.current[fn] += (desired[fn] - st.current[fn]) * alpha;
+          }
+
+          const fingerRig = this._bind && this._bind.fingers && this._bind.fingers[sideName];
+          if (!fingerRig || fingerRig.boneCount === 0) return;
+
+          for (let fi = 0; fi < FINGER_NAMES.length; fi++) {
+            const fname = FINGER_NAMES[fi];
+            const chain = fingerRig.chains[fname];
+            if (!chain || chain.length === 0) continue;
+            const curl = st.current[fname];
+            for (let c = 0; c < chain.length; c++) {
+              const entry = chain[c];
+              const angle = curl * entry.maxAngle;
+              _q1.setFromAxisAngle(entry.localCurlAxis, angle);
+              entry.bone.quaternion.copy(entry.restLocalQuat).multiply(_q1);
             }
           }
         },
@@ -3346,10 +7439,18 @@
     THIRD_PERSON_LAYER_DEFAULT,
     FIRST_PERSON_ONLY_LAYER_DEFAULT,
     CANONICAL_BONES,
+    FINGER_BONES,
+    HAND_GESTURES,
     matchBoneAlias,
+    EXPRESSION_PRESETS,
     parseHumanoidFromGltfJson,
     parseNodeConstraintsFromGltfJson,
     parseSpringBonesFromGltfJson,
+    parseMToonFromGltfJson,
+    parseExpressionsFromGltfJson,
+    parseLookAtFromGltfJson,
+    inspectGltfCompressionExtensions,
+    discoverAvatarToggles,
     validateHumanoidRig,
     detectFacingYaw,
     computeAutoScale,
@@ -3361,6 +7462,7 @@
     buildRobotRig,
     mirrors,
     springBones,
+    mtoon,
     isMirrorRendering,
     setMirrorRendering,
     registerComponents

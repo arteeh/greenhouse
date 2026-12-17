@@ -223,6 +223,38 @@
     return [arr[0], arr[1], arr[2], arr[3] * inv, arr[4] * inv, arr[5] * inv, arr[6] * inv];
   }
 
+  const EXPRESSION_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+  function validateExpressionTuple(raw) {
+    if (raw === undefined || raw === null) return { ok: true, value: null };
+    if (!Array.isArray(raw) || raw.length !== 2) return { ok: false, value: null };
+    const name = raw[0];
+    const weight = raw[1];
+    if (typeof name !== 'string' || !EXPRESSION_NAME_RE.test(name)) return { ok: false, value: null };
+    if (typeof weight !== 'number' || !Number.isInteger(weight) || weight < 0 || weight > 100) {
+      return { ok: false, value: null };
+    }
+    if (weight === 0) return { ok: true, value: null };
+    return { ok: true, value: [name, weight] };
+  }
+
+  function expressionChanged(a, b) {
+    if (!a && !b) return false;
+    if (!a || !b) return true;
+    return a[0] !== b[0] || a[1] !== b[1];
+  }
+
+  function validateHandCurls(arr) {
+    if (!Array.isArray(arr) || arr.length !== 6) return null;
+    const out = new Array(6);
+    for (let i = 0; i < 6; i++) {
+      const v = arr[i];
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 100) return null;
+      out[i] = v;
+    }
+    return out;
+  }
+
   function validatePosePayload(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
     const r = validatePoseTuple(data.r, 500, -500, 500);
@@ -230,6 +262,8 @@
     if (!r || !h) return null;
     let l = null;
     let rt = null;
+    let hc = null;
+    let tg = null;
     if (data.l !== undefined && data.l !== null) {
       l = validatePoseTuple(data.l, 2.5, -0.5, 3.0);
       if (!l) return null;
@@ -238,7 +272,17 @@
       rt = validatePoseTuple(data.rt, 2.5, -0.5, 3.0);
       if (!rt) return null;
     }
-    return { r, h, l, rt };
+    const exRes = validateExpressionTuple(data.ex);
+    if (!exRes.ok) return null;
+    if (data.hc !== undefined && data.hc !== null) {
+      hc = validateHandCurls(data.hc);
+      if (!hc) return null;
+    }
+    if (data.tg !== undefined && data.tg !== null) {
+      if (typeof data.tg !== 'number' || !Number.isInteger(data.tg) || data.tg < 0 || data.tg > 65535) return null;
+      tg = data.tg;
+    }
+    return { r, h, l, rt, ex: exRes.value, hc, tg };
   }
 
   function roundPos(n) { return Math.round(n * 1000) / 1000; }
@@ -260,9 +304,24 @@
     return dot < 0.99995;
   }
 
+  function handCurlsChanged(a, b) {
+    if (!a && !b) return false;
+    if (!a || !b) return true;
+    for (let i = 0; i < 6; i++) {
+      if (Math.abs(a[i] - b[i]) >= 2) return true;
+    }
+    return false;
+  }
+
   function poseChanged(a, b) {
     if (!a || !b) return true;
-    return tupleChanged(a.r, b.r) || tupleChanged(a.h, b.h) || tupleChanged(a.l, b.l) || tupleChanged(a.rt, b.rt);
+    return tupleChanged(a.r, b.r) ||
+      tupleChanged(a.h, b.h) ||
+      tupleChanged(a.l, b.l) ||
+      tupleChanged(a.rt, b.rt) ||
+      expressionChanged(a.ex, b.ex) ||
+      handCurlsChanged(a.hc, b.hc) ||
+      (a.tg !== b.tg);
   }
 
   function encodeEnvelope(kind, data) {
@@ -563,6 +622,11 @@
         rightHand: ''
       });
 
+      rig.addEventListener('aw-avatar-loaded', function () {
+        const peer = peers.get(id);
+        if (peer) applyRemoteAvatarExtras(peer);
+      });
+
       scene.appendChild(rig);
       return {
         rig,
@@ -573,6 +637,37 @@
         leftSelector: '#' + leftId,
         rightSelector: '#' + rightId
       };
+    }
+
+    function applyRemoteAvatarExtras(peer) {
+      if (!peer || !peer.rig || !peer.rig.components) return;
+      const av = peer.rig.components['aw-avatar'];
+      if (!av) return;
+      if (peer.lastHc && typeof av.setFingerCurls === 'function') {
+        const hc = peer.lastHc;
+        const lGrip = hc[2] / 100;
+        const rGrip = hc[5] / 100;
+        av.setFingerCurls('left', {
+          thumb: hc[0] / 100,
+          index: hc[1] / 100,
+          middle: lGrip,
+          ring: lGrip,
+          little: lGrip
+        });
+        av.setFingerCurls('right', {
+          thumb: hc[3] / 100,
+          index: hc[4] / 100,
+          middle: rGrip,
+          ring: rGrip,
+          little: rGrip
+        });
+      }
+      if (peer.lastTg !== null && peer.lastTg !== undefined && typeof av.applyToggleBitmask === 'function') {
+        av.applyToggleBitmask(peer.lastTg);
+      }
+      if (peer.activeEx && typeof av.setExpression === 'function') {
+        av.setExpression(peer.activeEx[0], peer.activeEx[1] / 100);
+      }
     }
 
     function closePeerChannel(peer) {
@@ -619,6 +714,9 @@
         const rightJustTracked = Boolean(pose.rt && !peer.trackedRight);
         peer.targetPose = pose;
         peer.hasPose = true;
+        if (pose.hc) peer.lastHc = pose.hc;
+        if (pose.tg !== null && pose.tg !== undefined) peer.lastTg = pose.tg;
+        applyRemoteAvatarExtras(peer);
 
         const wantLeft = Boolean(pose.l);
         const wantRight = Boolean(pose.rt);
@@ -629,6 +727,18 @@
         if (wantRight !== peer.trackedRight) {
           peer.trackedRight = wantRight;
           if (peer.rig) peer.rig.setAttribute('aw-avatar', 'rightHand', wantRight ? peer.rightSelector : '');
+        }
+        if (expressionChanged(peer.activeEx || null, pose.ex || null)) {
+          peer.activeEx = pose.ex || null;
+          const peerAvatar = peer.rig && peer.rig.components && peer.rig.components['aw-avatar'];
+          if (peerAvatar) {
+            if (peer.activeEx && typeof peerAvatar.setExpression === 'function') {
+              if (typeof peerAvatar.clearExpressions === 'function') peerAvatar.clearExpressions();
+              peerAvatar.setExpression(peer.activeEx[0], peer.activeEx[1] / 100);
+            } else if (!peer.activeEx && typeof peerAvatar.clearExpressions === 'function') {
+              peerAvatar.clearExpressions();
+            }
+          }
         }
 
         if (firstPose) {
@@ -733,6 +843,8 @@
         trackedLeft: false,
         trackedRight: false,
         targetPose: null,
+        lastHc: null,
+        lastTg: null,
         joinEmitted: false,
         joinTimer: null
       };
@@ -828,6 +940,44 @@
         const rightEl = getLocalRigPart(rigEl, '#right');
         if (isLocalControllerTracked(rigEl, rightEl, 'right')) {
           payload.rt = packTuple(rightEl.object3D.position, rightEl.object3D.quaternion);
+        }
+        const av = rigEl.components && rigEl.components['aw-avatar'];
+        if (av) {
+          if (typeof av.getExpressionState === 'function') {
+            const exState = av.getExpressionState();
+            if (exState && typeof exState.activeExpression === 'string' &&
+                EXPRESSION_NAME_RE.test(exState.activeExpression) &&
+                exState.activeWeight > 0) {
+              const wInt = Math.round(Math.max(0, Math.min(1, exState.activeWeight)) * 100);
+              if (wInt > 0) {
+                payload.ex = [exState.activeExpression, wInt];
+              }
+            }
+          }
+          if (typeof av.getHandState === 'function') {
+            const hs = av.getHandState();
+            if (hs && hs.left && hs.right) {
+              const lc = hs.left.curls;
+              const rc = hs.right.curls;
+              const clampPct = function (v) { return Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 100))); };
+              const lGrip = (lc.middle + lc.ring + lc.little) / 3;
+              const rGrip = (rc.middle + rc.ring + rc.little) / 3;
+              payload.hc = [
+                clampPct(lc.thumb),
+                clampPct(lc.index),
+                clampPct(lGrip),
+                clampPct(rc.thumb),
+                clampPct(rc.index),
+                clampPct(rGrip)
+              ];
+            }
+          }
+          if (typeof av.getToggles === 'function' && typeof av.getToggleBitmask === 'function') {
+            const toggles = av.getToggles();
+            if (Array.isArray(toggles) && toggles.length > 0) {
+              payload.tg = av.getToggleBitmask();
+            }
+          }
         }
         return payload;
       }
