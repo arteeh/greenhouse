@@ -1755,35 +1755,23 @@
     'uniform float uGiEqualizationFactor;',
     'uniform float uLightColorAttenuation;',
     'uniform float uAlphaCutoff;',
+    'uniform float uAlphaMode;',
+    'uniform float uUseUvAnim;',
+    'uniform float uHasNormalMap;',
+    'uniform float uHasMatcapMap;',
     'uniform vec2 uNormalScale;',
     'uniform mat3 uUvTransform;',
     'uniform float uUvAnimPhase;',
     'uniform vec2 uUvAnimScroll;',
     'uniform float uUvAnimRotation;',
-    '#ifdef MTOON_HAS_BASE_MAP',
-    '  uniform sampler2D uBaseMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_SHADE_MAP',
-    '  uniform sampler2D uShadeMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_NORMAL_MAP',
-    '  uniform sampler2D uNormalMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_EMISSIVE_MAP',
-    '  uniform sampler2D uEmissiveMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_SHADING_SHIFT_MAP',
-    '  uniform sampler2D uShadingShiftMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_MATCAP_MAP',
-    '  uniform sampler2D uMatcapMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_RIM_MAP',
-    '  uniform sampler2D uRimMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
-    '  uniform sampler2D uUvAnimMaskMap;',
-    '#endif',
+    'uniform sampler2D uBaseMap;',
+    'uniform sampler2D uShadeMap;',
+    'uniform sampler2D uNormalMap;',
+    'uniform sampler2D uEmissiveMap;',
+    'uniform sampler2D uShadingShiftMap;',
+    'uniform sampler2D uMatcapMap;',
+    'uniform sampler2D uRimMap;',
+    'uniform sampler2D uUvAnimMaskMap;',
     '#include <common>',
     '#include <dithering_pars_fragment>',
     '#include <color_pars_fragment>',
@@ -1794,7 +1782,6 @@
     '#include <shadowmap_pars_fragment>',
     '#include <logdepthbuf_pars_fragment>',
     '#include <clipping_planes_pars_fragment>',
-    '#ifdef MTOON_HAS_NORMAL_MAP',
     'mat3 mtoonGetTangentFrame( vec3 eyePos, vec3 surfNorm, vec2 texUv ) {',
     '  vec3 q0 = dFdx( eyePos );',
     '  vec3 q1 = dFdy( eyePos );',
@@ -1809,7 +1796,6 @@
     '  float sc = ( det == 0.0 ) ? 0.0 : inversesqrt( det );',
     '  return mat3( T * sc, B * sc, N );',
     '}',
-    '#endif',
     'float mtoonCalcShading( float dotNL, float shadowAtten, float shift ) {',
     '  float halfWidth = 1.0 - uShadingToonyFactor;',
     '  float s = clamp( ( dotNL + shift + halfWidth ) / max( 2.0 * halfWidth, 1e-5 ), 0.0, 1.0 );',
@@ -1827,11 +1813,8 @@
     '}',
     'void main() {',
     '  vec2 mtoonUv = ( uUvTransform * vec3( vMtoonUv, 1.0 ) ).xy;',
-    '  #ifdef MTOON_USE_UV_ANIM',
-    '    float uvAnimMask = 1.0;',
-    '    #ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
-    '      uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
-    '    #endif',
+    '  if ( uUseUvAnim > 0.5 ) {',
+    '    float uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
     '    float uvPhase = uUvAnimPhase * uvAnimMask;',
     '    float rotAng = uUvAnimRotation * uvPhase;',
     '    float cRot = cos( rotAng );',
@@ -1839,31 +1822,24 @@
     '    vec2 cUv = mtoonUv - vec2( 0.5 );',
     '    mtoonUv = vec2( cRot * cUv.x - sRot * cUv.y, sRot * cUv.x + cRot * cUv.y ) + vec2( 0.5 );',
     '    mtoonUv += uUvAnimScroll * uvPhase;',
-    '  #endif',
-    '  vec4 diffuseColor = uBaseColorFactor;',
-    '  #ifdef MTOON_HAS_BASE_MAP',
-    '    diffuseColor *= texture2D( uBaseMap, mtoonUv );',
-    '  #endif',
+    '  }',
+    '  vec4 diffuseColor = uBaseColorFactor * texture2D( uBaseMap, mtoonUv );',
     '  #include <color_fragment>',
     '  #include <clipping_planes_fragment>',
-    '  #ifdef MTOON_ALPHA_MASK',
+    '  if ( uAlphaMode > 0.5 && uAlphaMode < 1.5 ) {',
     '    if ( diffuseColor.a < uAlphaCutoff ) discard;',
     '    diffuseColor.a = 1.0;',
-    '  #endif',
-    '  #ifdef MTOON_ALPHA_OPAQUE',
+    '  } else if ( uAlphaMode < 0.5 ) {',
     '    diffuseColor.a = 1.0;',
-    '  #endif',
+    '  }',
     '  #include <logdepthbuf_fragment>',
     '  vec3 litColor = diffuseColor.rgb;',
-    '  vec3 shadeColor = uShadeColorFactor;',
-    '  #ifdef MTOON_HAS_SHADE_MAP',
-    '    shadeColor *= texture2D( uShadeMap, mtoonUv ).rgb;',
-    '  #endif',
+    '  vec3 shadeColor = uShadeColorFactor * texture2D( uShadeMap, mtoonUv ).rgb;',
     '  #ifdef USE_COLOR',
     '    shadeColor *= vColor.rgb;',
     '  #endif',
     '  #include <normal_fragment_begin>',
-    '  #ifdef MTOON_HAS_NORMAL_MAP',
+    '  if ( uHasNormalMap > 0.5 ) {',
     '    vec3 mapN = texture2D( uNormalMap, mtoonUv ).xyz * 2.0 - 1.0;',
     '    mapN.xy *= uNormalScale;',
     '    #ifdef USE_TANGENT',
@@ -1876,11 +1852,8 @@
     '      mtoonTbn[1] *= faceDirection;',
     '    #endif',
     '    normal = normalize( mtoonTbn * mapN );',
-    '  #endif',
-    '  float shadingShift = uShadingShiftFactor;',
-    '  #ifdef MTOON_HAS_SHADING_SHIFT_MAP',
-    '    shadingShift += texture2D( uShadingShiftMap, mtoonUv ).r * uShadingShiftTextureScale;',
-    '  #endif',
+    '  }',
+    '  float shadingShift = uShadingShiftFactor + texture2D( uShadingShiftMap, mtoonUv ).r * uShadingShiftTextureScale;',
     '  vec3 geometryPosition = - vViewPosition;',
     '  vec3 viewDir = ( isOrthographic ) ? vec3( 0.0, 0.0, 1.0 ) : normalize( vViewPosition );',
     '  vec3 directLighting = vec3( 0.0 );',
@@ -1964,23 +1937,18 @@
     '  vec3 outgoingLight = directLighting + litColor * giIrr;',
     '  float rimNdotV = clamp( 1.0 - dot( normal, viewDir ) + uParametricRimLiftFactor, 0.0, 1.0 );',
     '  vec3 rim = pow( rimNdotV, max( uParametricRimFresnelPowerFactor, 1e-4 ) ) * uParametricRimColorFactor;',
-    '  #ifdef MTOON_HAS_MATCAP_MAP',
+    '  if ( uHasMatcapMap > 0.5 ) {',
     '    vec3 mcX = cross( vec3( 0.0, 1.0, 0.0 ), viewDir );',
     '    float mcXLen = length( mcX );',
     '    mcX = mcXLen > 1e-4 ? mcX / mcXLen : vec3( 1.0, 0.0, 0.0 );',
     '    vec3 mcY = cross( viewDir, mcX );',
     '    vec2 mcUv = vec2( dot( mcX, normal ), - dot( mcY, normal ) ) * 0.495 + 0.5;',
     '    rim += texture2D( uMatcapMap, mcUv ).rgb * uMatcapFactor;',
-    '  #endif',
-    '  #ifdef MTOON_HAS_RIM_MAP',
-    '    rim *= texture2D( uRimMap, mtoonUv ).rgb;',
-    '  #endif',
+    '  }',
+    '  rim *= texture2D( uRimMap, mtoonUv ).rgb;',
     '  vec3 rimLighting = mix( vec3( 1.0 ), totalLightIrradiance, uRimLightingMixFactor );',
     '  outgoingLight += rim * rimLighting;',
-    '  vec3 emissive = uEmissiveFactor;',
-    '  #ifdef MTOON_HAS_EMISSIVE_MAP',
-    '    emissive *= texture2D( uEmissiveMap, mtoonUv ).rgb;',
-    '  #endif',
+    '  vec3 emissive = uEmissiveFactor * texture2D( uEmissiveMap, mtoonUv ).rgb;',
     '  outgoingLight += emissive;',
     '  gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
     '  #include <tonemapping_fragment>',
@@ -1996,10 +1964,9 @@
     'varying vec3 vOutlineNormal;',
     'varying vec2 vMtoonUv;',
     'uniform float uOutlineWidthFactor;',
+    'uniform float uOutlineMode;',
     'uniform mat3 uUvTransform;',
-    '#ifdef MTOON_HAS_OUTLINE_WIDTH_MAP',
-    '  uniform sampler2D uOutlineWidthMap;',
-    '#endif',
+    'uniform sampler2D uOutlineWidthMap;',
     '#include <common>',
     '#include <uv_pars_vertex>',
     '#include <color_pars_vertex>',
@@ -2027,26 +1994,23 @@
     '  #include <begin_vertex>',
     '  #include <morphtarget_vertex>',
     '  #include <skinning_vertex>',
-    '  float widthMask = 1.0;',
-    '  #ifdef MTOON_HAS_OUTLINE_WIDTH_MAP',
-    '    vec2 owUv = ( uUvTransform * vec3( uv, 1.0 ) ).xy;',
-    '    widthMask = texture2D( uOutlineWidthMap, owUv ).g;',
-    '  #endif',
+    '  vec2 owUv = ( uUvTransform * vec3( uv, 1.0 ) ).xy;',
+    '  float widthMask = texture2D( uOutlineWidthMap, owUv ).g;',
     '  float outlineWidth = uOutlineWidthFactor * widthMask;',
-    '  #ifdef MTOON_OUTLINE_WORLD',
+    '  if ( uOutlineMode < 0.5 ) {',
     '    float onLen = length( objectNormal );',
     '    vec3 safeObjNormal = onLen > 1e-5 ? objectNormal / onLen : vec3( 0.0, 1.0, 0.0 );',
     '    transformed += safeObjNormal * outlineWidth;',
-    '  #endif',
+    '  }',
     '  #include <project_vertex>',
-    '  #ifdef MTOON_OUTLINE_SCREEN',
+    '  if ( uOutlineMode > 0.5 ) {',
     '    vec3 clipNorm = mat3( projectionMatrix ) * outlineViewNormal;',
     '    float cnLen = length( clipNorm.xy );',
     '    vec2 screenDir = cnLen > 1e-5 ? clipNorm.xy / cnLen : vec2( 0.0 );',
     '    float aspect = projectionMatrix[ 1 ][ 1 ] / max( abs( projectionMatrix[ 0 ][ 0 ] ), 1e-5 );',
     '    screenDir.x /= max( aspect, 1e-5 );',
     '    gl_Position.xy += screenDir * ( outlineWidth * 2.0 * gl_Position.w );',
-    '  #endif',
+    '  }',
     '  #include <logdepthbuf_vertex>',
     '  #include <clipping_planes_vertex>',
     '  vViewPosition = - mvPosition.xyz;',
@@ -2064,16 +2028,14 @@
     'uniform float uGiEqualizationFactor;',
     'uniform float uLightColorAttenuation;',
     'uniform float uAlphaCutoff;',
+    'uniform float uAlphaMode;',
+    'uniform float uUseUvAnim;',
     'uniform mat3 uUvTransform;',
     'uniform float uUvAnimPhase;',
     'uniform vec2 uUvAnimScroll;',
     'uniform float uUvAnimRotation;',
-    '#ifdef MTOON_HAS_BASE_MAP',
-    '  uniform sampler2D uBaseMap;',
-    '#endif',
-    '#ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
-    '  uniform sampler2D uUvAnimMaskMap;',
-    '#endif',
+    'uniform sampler2D uBaseMap;',
+    'uniform sampler2D uUvAnimMaskMap;',
     '#include <common>',
     '#include <dithering_pars_fragment>',
     '#include <color_pars_fragment>',
@@ -2084,11 +2046,8 @@
     '#include <clipping_planes_pars_fragment>',
     'void main() {',
     '  vec2 mtoonUv = ( uUvTransform * vec3( vMtoonUv, 1.0 ) ).xy;',
-    '  #ifdef MTOON_USE_UV_ANIM',
-    '    float uvAnimMask = 1.0;',
-    '    #ifdef MTOON_HAS_UV_ANIM_MASK_MAP',
-    '      uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
-    '    #endif',
+    '  if ( uUseUvAnim > 0.5 ) {',
+    '    float uvAnimMask = texture2D( uUvAnimMaskMap, mtoonUv ).b;',
     '    float uvPhase = uUvAnimPhase * uvAnimMask;',
     '    float rotAng = uUvAnimRotation * uvPhase;',
     '    float cRot = cos( rotAng );',
@@ -2096,20 +2055,16 @@
     '    vec2 cUv = mtoonUv - vec2( 0.5 );',
     '    mtoonUv = vec2( cRot * cUv.x - sRot * cUv.y, sRot * cUv.x + cRot * cUv.y ) + vec2( 0.5 );',
     '    mtoonUv += uUvAnimScroll * uvPhase;',
-    '  #endif',
-    '  vec4 diffuseColor = uBaseColorFactor;',
-    '  #ifdef MTOON_HAS_BASE_MAP',
-    '    diffuseColor *= texture2D( uBaseMap, mtoonUv );',
-    '  #endif',
+    '  }',
+    '  vec4 diffuseColor = uBaseColorFactor * texture2D( uBaseMap, mtoonUv );',
     '  #include <color_fragment>',
     '  #include <clipping_planes_fragment>',
-    '  #ifdef MTOON_ALPHA_MASK',
+    '  if ( uAlphaMode > 0.5 && uAlphaMode < 1.5 ) {',
     '    if ( diffuseColor.a < uAlphaCutoff ) discard;',
     '    diffuseColor.a = 1.0;',
-    '  #endif',
-    '  #ifdef MTOON_ALPHA_OPAQUE',
+    '  } else if ( uAlphaMode < 0.5 ) {',
     '    diffuseColor.a = 1.0;',
-    '  #endif',
+    '  }',
     '  #include <logdepthbuf_fragment>',
     '  vec3 outN = normalize( vOutlineNormal );',
     '  vec3 geometryPosition = - vViewPosition;',
@@ -2175,6 +2130,30 @@
     '}'
   ].join('\n');
 
+  const mtoonFallbackCache = new WeakMap();
+
+  function getMToonFallbackTextures(THREE) {
+    let entry = mtoonFallbackCache.get(THREE);
+    if (entry) return entry;
+    const makeTex = function (r, g, b, a) {
+      const data = new Uint8Array([r, g, b, a]);
+      const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.needsUpdate = true;
+      tex.userData = { awSharedFallback: true };
+      return tex;
+    };
+    entry = {
+      white: makeTex(255, 255, 255, 255),
+      black: makeTex(0, 0, 0, 0),
+      flatNormal: makeTex(128, 128, 255, 255)
+    };
+    mtoonFallbackCache.set(THREE, entry);
+    return entry;
+  }
+
   function computeMToonRenderOrder(def) {
     if (def.alphaMode === 'BLEND') {
       return (def.transparentWithZWrite ? 10 : 20) + def.renderQueueOffsetNumber;
@@ -2191,6 +2170,7 @@
   function buildMToonSurfaceMaterial(THREE, def, resolvedTextures, origMat) {
     const srgb = resolvedTextures.srgb || {};
     const linear = resolvedTextures.linear || {};
+    const fallbacks = getMToonFallbackTextures(THREE);
     const baseMap = def.baseColorTexture ? srgb[def.baseColorTexture.index] || null : null;
     const shadeMap = def.shadeMultiplyTexture ? srgb[def.shadeMultiplyTexture.index] || null : null;
     const normalMap = def.normalTexture ? linear[def.normalTexture.index] || null : null;
@@ -2200,21 +2180,7 @@
     const rimMap = def.rimMultiplyTexture ? srgb[def.rimMultiplyTexture.index] || null : null;
     const uvMaskMap = def.uvAnimationMaskTexture ? linear[def.uvAnimationMaskTexture.index] || null : null;
     const uvAnim = hasMToonUvAnim(def);
-
-    const defines = {};
-    if (baseMap) defines.MTOON_HAS_BASE_MAP = 1;
-    if (shadeMap) defines.MTOON_HAS_SHADE_MAP = 1;
-    if (normalMap) defines.MTOON_HAS_NORMAL_MAP = 1;
-    if (emissiveMap) defines.MTOON_HAS_EMISSIVE_MAP = 1;
-    if (shiftMap) defines.MTOON_HAS_SHADING_SHIFT_MAP = 1;
-    if (matcapMap) defines.MTOON_HAS_MATCAP_MAP = 1;
-    if (rimMap) defines.MTOON_HAS_RIM_MAP = 1;
-    if (uvAnim) {
-      defines.MTOON_USE_UV_ANIM = 1;
-      if (uvMaskMap) defines.MTOON_HAS_UV_ANIM_MASK_MAP = 1;
-    }
-    if (def.alphaMode === 'MASK') defines.MTOON_ALPHA_MASK = 1;
-    else if (def.alphaMode === 'OPAQUE') defines.MTOON_ALPHA_OPAQUE = 1;
+    const alphaModeCode = def.alphaMode === 'MASK' ? 1 : (def.alphaMode === 'BLEND' ? 2 : 0);
 
     const uniforms = THREE.UniformsUtils.merge([
       THREE.UniformsLib.lights,
@@ -2234,19 +2200,23 @@
         uGiEqualizationFactor: { value: def.giEqualizationFactor },
         uLightColorAttenuation: { value: def.lightColorAttenuation },
         uAlphaCutoff: { value: def.alphaCutoff },
+        uAlphaMode: { value: alphaModeCode },
+        uUseUvAnim: { value: uvAnim ? 1 : 0 },
+        uHasNormalMap: { value: normalMap ? 1 : 0 },
+        uHasMatcapMap: { value: matcapMap ? 1 : 0 },
         uNormalScale: { value: new THREE.Vector2(def.normalScale, def.normalScale) },
         uUvTransform: { value: buildMToonUvMatrix(THREE, def.uvTransform) },
         uUvAnimPhase: { value: 0 },
         uUvAnimScroll: { value: new THREE.Vector2(def.uvAnimationScrollXSpeedFactor, def.uvAnimationScrollYSpeedFactor) },
         uUvAnimRotation: { value: def.uvAnimationRotationSpeedFactor },
-        uBaseMap: { value: baseMap },
-        uShadeMap: { value: shadeMap },
-        uNormalMap: { value: normalMap },
-        uEmissiveMap: { value: emissiveMap },
-        uShadingShiftMap: { value: shiftMap },
-        uMatcapMap: { value: matcapMap },
-        uRimMap: { value: rimMap },
-        uUvAnimMaskMap: { value: uvMaskMap }
+        uBaseMap: { value: baseMap || fallbacks.white },
+        uShadeMap: { value: shadeMap || fallbacks.white },
+        uNormalMap: { value: normalMap || fallbacks.flatNormal },
+        uEmissiveMap: { value: emissiveMap || fallbacks.white },
+        uShadingShiftMap: { value: shiftMap || fallbacks.black },
+        uMatcapMap: { value: matcapMap || fallbacks.black },
+        uRimMap: { value: rimMap || fallbacks.white },
+        uUvAnimMaskMap: { value: uvMaskMap || fallbacks.white }
       }
     ]);
 
@@ -2259,7 +2229,6 @@
     const mat = new THREE.ShaderMaterial({
       name: origMat && origMat.name ? origMat.name : 'MToonMaterial',
       uniforms,
-      defines,
       vertexShader: MTOON_SURFACE_VERTEX_SHADER,
       fragmentShader: MTOON_SURFACE_FRAGMENT_SHADER,
       lights: true,
@@ -2285,22 +2254,13 @@
     if (def.outlineWidthMode === 'none' || def.outlineWidthFactor <= 0) return null;
     const srgb = resolvedTextures.srgb || {};
     const linear = resolvedTextures.linear || {};
+    const fallbacks = getMToonFallbackTextures(THREE);
     const baseMap = def.baseColorTexture ? srgb[def.baseColorTexture.index] || null : null;
     const widthMap = def.outlineWidthMultiplyTexture ? linear[def.outlineWidthMultiplyTexture.index] || null : null;
     const uvMaskMap = def.uvAnimationMaskTexture ? linear[def.uvAnimationMaskTexture.index] || null : null;
     const uvAnim = hasMToonUvAnim(def);
-
-    const defines = {};
-    if (def.outlineWidthMode === 'screenCoordinates') defines.MTOON_OUTLINE_SCREEN = 1;
-    else defines.MTOON_OUTLINE_WORLD = 1;
-    if (widthMap) defines.MTOON_HAS_OUTLINE_WIDTH_MAP = 1;
-    if (baseMap && def.alphaMode !== 'OPAQUE') defines.MTOON_HAS_BASE_MAP = 1;
-    if (uvAnim && def.alphaMode !== 'OPAQUE') {
-      defines.MTOON_USE_UV_ANIM = 1;
-      if (uvMaskMap) defines.MTOON_HAS_UV_ANIM_MASK_MAP = 1;
-    }
-    if (def.alphaMode === 'MASK') defines.MTOON_ALPHA_MASK = 1;
-    else if (def.alphaMode === 'OPAQUE') defines.MTOON_ALPHA_OPAQUE = 1;
+    const alphaModeCode = def.alphaMode === 'MASK' ? 1 : (def.alphaMode === 'BLEND' ? 2 : 0);
+    const outlineModeCode = def.outlineWidthMode === 'screenCoordinates' ? 1 : 0;
 
     const uniforms = THREE.UniformsUtils.merge([
       THREE.UniformsLib.lights,
@@ -2309,17 +2269,20 @@
         uBaseColorFactor: { value: new THREE.Vector4(def.baseColorFactor[0], def.baseColorFactor[1], def.baseColorFactor[2], def.baseColorFactor[3]) },
         uOutlineColorFactor: { value: new THREE.Vector3(def.outlineColorFactor[0], def.outlineColorFactor[1], def.outlineColorFactor[2]) },
         uOutlineWidthFactor: { value: def.outlineWidthFactor },
+        uOutlineMode: { value: outlineModeCode },
         uOutlineLightingMixFactor: { value: def.outlineLightingMixFactor },
         uGiEqualizationFactor: { value: def.giEqualizationFactor },
         uLightColorAttenuation: { value: def.lightColorAttenuation },
         uAlphaCutoff: { value: def.alphaCutoff },
+        uAlphaMode: { value: alphaModeCode },
+        uUseUvAnim: { value: (uvAnim && def.alphaMode !== 'OPAQUE') ? 1 : 0 },
         uUvTransform: { value: buildMToonUvMatrix(THREE, def.uvTransform) },
         uUvAnimPhase: { value: 0 },
         uUvAnimScroll: { value: new THREE.Vector2(def.uvAnimationScrollXSpeedFactor, def.uvAnimationScrollYSpeedFactor) },
         uUvAnimRotation: { value: def.uvAnimationRotationSpeedFactor },
-        uBaseMap: { value: baseMap },
-        uOutlineWidthMap: { value: widthMap },
-        uUvAnimMaskMap: { value: uvMaskMap }
+        uBaseMap: { value: (baseMap && def.alphaMode !== 'OPAQUE') ? baseMap : fallbacks.white },
+        uOutlineWidthMap: { value: widthMap || fallbacks.white },
+        uUvAnimMaskMap: { value: uvMaskMap || fallbacks.white }
       }
     ]);
 
@@ -2329,7 +2292,6 @@
     const mat = new THREE.ShaderMaterial({
       name: (origMat && origMat.name ? origMat.name : 'MToonMaterial') + '_outline',
       uniforms,
-      defines,
       vertexShader: MTOON_OUTLINE_VERTEX_SHADER,
       fragmentShader: MTOON_OUTLINE_FRAGMENT_SHADER,
       lights: true,
@@ -4147,55 +4109,73 @@
     return Math.round(n * 10000) / 10000;
   }
 
-  function evaluateGaitPhase(phaseRad) {
+  function smoothstep01(edge0, edge1, x) {
+    if (edge1 <= edge0) return x >= edge1 ? 1 : 0;
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function evaluateGaitPhase(phaseRad, runBlend) {
     const twoPi = Math.PI * 2;
     const t = (((phaseRad % twoPi) + twoPi) % twoPi) / twoPi;
-    const stanceFrac = 0.55;
+    const rb = Math.max(0, Math.min(1, Number.isFinite(runBlend) ? runBlend : 0));
+    const stanceFrac = 0.58 - rb * 0.24;
     let stridePos;
     let lift;
     let anklePitch;
     let toePitch;
     let stanceWeight;
+    let rearKick = 0;
 
     if (t < stanceFrac) {
       const u = t / stanceFrac;
       stridePos = 1 - 2 * u;
       lift = 0;
       stanceWeight = 1;
+      const strikePitch = 0.17 * (1 - rb * 0.72);
+      const pushPitch = -(0.26 + rb * 0.18);
       if (u < 0.18) {
         const k = u / 0.18;
         const s = k * k * (3 - 2 * k);
-        anklePitch = 0.18 * (1 - s);
+        anklePitch = strikePitch * (1 - s);
         toePitch = 0;
-      } else if (u < 0.72) {
+      } else if (u < 0.70) {
         anklePitch = 0;
         toePitch = 0;
       } else {
-        const v = (u - 0.72) / 0.28;
+        const v = (u - 0.70) / 0.30;
         const sv = Math.sin(v * Math.PI * 0.5);
-        anklePitch = -0.28 * sv;
-        toePitch = 0.30 * sv;
+        anklePitch = pushPitch * sv;
+        toePitch = (0.28 + rb * 0.12) * sv;
       }
     } else {
       const u = (t - stanceFrac) / (1 - stanceFrac);
       const smoothU = u * u * (3 - 2 * u);
-      stridePos = -1 + 2 * smoothU;
-      lift = Math.pow(Math.sin(u * Math.PI), 1.2);
+      const runU = Math.pow(u, 0.88);
+      const swingU = smoothU * (1 - rb) + (runU * runU * (3 - 2 * runU)) * rb;
+      stridePos = -1 + 2 * swingU;
+      const walkLift = Math.pow(Math.sin(u * Math.PI), 1.18);
+      const earlyPeak = Math.sin(Math.pow(u, 0.76) * Math.PI);
+      const runLift = Math.pow(Math.max(0, earlyPeak), 1.05);
+      lift = walkLift * (1 - rb) + runLift * rb;
+      rearKick = rb * Math.sin(Math.min(1, u / 0.62) * Math.PI) * (1 - u * 0.55);
       stanceWeight = 0;
-      if (u < 0.35) {
-        const k = u / 0.35;
+      const pushPitch = -(0.26 + rb * 0.18);
+      const strikePitch = 0.17 * (1 - rb * 0.72);
+      if (u < 0.36) {
+        const k = u / 0.36;
         const s = k * k * (3 - 2 * k);
-        anklePitch = -0.28 + 0.32 * s;
-        toePitch = 0.30 * (1 - s);
+        anklePitch = pushPitch + (0.04 - pushPitch) * s;
+        toePitch = (0.28 + rb * 0.12) * (1 - s);
       } else {
-        const k = (u - 0.35) / 0.65;
+        const k = (u - 0.36) / 0.64;
         const s = k * k * (3 - 2 * k);
-        anklePitch = 0.04 + 0.14 * s;
+        anklePitch = 0.04 + (strikePitch - 0.04) * s;
         toePitch = 0;
       }
     }
 
-    return { t, stridePos, lift, anklePitch, toePitch, stanceWeight };
+    return { t, stridePos, lift, anklePitch, toePitch, stanceWeight, rearKick };
   }
 
   function computeNaturalKneePole(sideSign, hipPos, footTarget, hipFwd, hipRight, footFwd, upAxis, footRestY) {
@@ -4225,6 +4205,600 @@
     }
     const len = Math.hypot(px, py, pz) || 1;
     return { x: px / len, y: py / len, z: pz / len };
+  }
+
+  const MOCAP_BONES = [
+    'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+    'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+    'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+    'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
+    'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'
+  ];
+
+  const MOCAP_PARENTS = [
+    -1, 0, 1, 2, 3, 4,
+    3, 6, 7, 8,
+    3, 10, 11, 12,
+    0, 14, 15, 16,
+    0, 18, 19, 20
+  ];
+
+  const MOCAP_CLIPS = {
+    idle: { offset: 0, frames: 20 },
+    walk: { offset: 20, frames: 28 },
+    jog: { offset: 48, frames: 24 },
+    sprint: { offset: 72, frames: 20 },
+    jump: { offset: 92, frames: 16 },
+    crouchIdle: { offset: 108, frames: 16 },
+    crouchWalk: { offset: 124, frames: 24 }
+  };
+
+  const MOCAP_FRAME_STRIDE = 91;
+
+  const MOCAP_LOCO_B64 = [
+    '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',
+    '5uF76DAAAAAASXY='
+  ].join('');
+
+  let _mocapDecoded = null;
+
+  function getMocapLocomotionTable() {
+    if (_mocapDecoded) return _mocapDecoded;
+    let bytes;
+    if (typeof atob === 'function') {
+      const bin = atob(MOCAP_LOCO_B64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+    } else {
+      return null;
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const totalShorts = bytes.byteLength >> 1;
+    const totalFrames = Math.floor(totalShorts / MOCAP_FRAME_STRIDE);
+    const out = new Float32Array(totalFrames * MOCAP_FRAME_STRIDE);
+    for (let f = 0; f < totalFrames; f++) {
+      const base = f * MOCAP_FRAME_STRIDE;
+      out[base + 0] = view.getInt16((base + 0) * 2, true) / 10000;
+      out[base + 1] = view.getInt16((base + 1) * 2, true) / 10000;
+      out[base + 2] = view.getInt16((base + 2) * 2, true) / 10000;
+      for (let b = 0; b < 22; b++) {
+        const qb = base + 3 + b * 4;
+        const qx = view.getInt16((qb + 0) * 2, true) / 32767;
+        const qy = view.getInt16((qb + 1) * 2, true) / 32767;
+        const qz = view.getInt16((qb + 2) * 2, true) / 32767;
+        const qw = view.getInt16((qb + 3) * 2, true) / 32767;
+        const invLen = 1 / (Math.hypot(qx, qy, qz, qw) || 1);
+        out[qb + 0] = qx * invLen;
+        out[qb + 1] = qy * invLen;
+        out[qb + 2] = qz * invLen;
+        out[qb + 3] = qw * invLen;
+      }
+    }
+    _mocapDecoded = out;
+    return out;
+  }
+
+  const _mpHipsA = new Float32Array(3);
+  const _mpQuatsA = new Float32Array(88);
+  const _mpHipsB = new Float32Array(3);
+  const _mpQuatsB = new Float32Array(88);
+  const _mpHipsTmp = new Float32Array(3);
+  const _mpQuatsTmp = new Float32Array(88);
+  const _mpHipsStand = new Float32Array(3);
+  const _mpQuatsStand = new Float32Array(88);
+  const _mpHipsCrouch = new Float32Array(3);
+  const _mpQuatsCrouch = new Float32Array(88);
+  const _mpHipsGrounded = new Float32Array(3);
+  const _mpQuatsGrounded = new Float32Array(88);
+  const _mpHipsJump = new Float32Array(3);
+  const _mpQuatsJump = new Float32Array(88);
+  const _mpHipsFinal = new Float32Array(3);
+  const _mpQuatsFinal = new Float32Array(88);
+  const _mpWorldQ = new Float32Array(88);
+
+  function quatSlerpInto(ax, ay, az, aw, bx, by, bz, bw, t, out, off) {
+    let dot = ax * bx + ay * by + az * bz + aw * bw;
+    if (dot < 0) {
+      dot = -dot;
+      bx = -bx;
+      by = -by;
+      bz = -bz;
+      bw = -bw;
+    }
+    let rx;
+    let ry;
+    let rz;
+    let rw;
+    if (dot > 0.9995) {
+      rx = ax + (bx - ax) * t;
+      ry = ay + (by - ay) * t;
+      rz = az + (bz - az) * t;
+      rw = aw + (bw - aw) * t;
+    } else {
+      const theta0 = Math.acos(Math.min(1, dot));
+      const sin0 = Math.sin(theta0);
+      const s0 = Math.sin((1 - t) * theta0) / sin0;
+      const s1 = Math.sin(t * theta0) / sin0;
+      rx = ax * s0 + bx * s1;
+      ry = ay * s0 + by * s1;
+      rz = az * s0 + bz * s1;
+      rw = aw * s0 + bw * s1;
+    }
+    const invLen = 1 / (Math.hypot(rx, ry, rz, rw) || 1);
+    out[off + 0] = rx * invLen;
+    out[off + 1] = ry * invLen;
+    out[off + 2] = rz * invLen;
+    out[off + 3] = rw * invLen;
+  }
+
+  function sampleMocapClip(table, clipDef, phase01, outHips, outQuats) {
+    const u = ((phase01 % 1) + 1) % 1;
+    const fExact = u * clipDef.frames;
+    const f0 = Math.floor(fExact) % clipDef.frames;
+    const f1 = (f0 + 1) % clipDef.frames;
+    const alpha = fExact - Math.floor(fExact);
+    const b0 = (clipDef.offset + f0) * MOCAP_FRAME_STRIDE;
+    const b1 = (clipDef.offset + f1) * MOCAP_FRAME_STRIDE;
+    outHips[0] = table[b0 + 0] + (table[b1 + 0] - table[b0 + 0]) * alpha;
+    outHips[1] = table[b0 + 1] + (table[b1 + 1] - table[b0 + 1]) * alpha;
+    outHips[2] = table[b0 + 2] + (table[b1 + 2] - table[b0 + 2]) * alpha;
+    for (let i = 0; i < 22; i++) {
+      const off = i * 4;
+      const q0 = b0 + 3 + off;
+      const q1 = b1 + 3 + off;
+      quatSlerpInto(
+        table[q0 + 0], table[q0 + 1], table[q0 + 2], table[q0 + 3],
+        table[q1 + 0], table[q1 + 1], table[q1 + 2], table[q1 + 3],
+        alpha, outQuats, off
+      );
+    }
+  }
+
+  function copyMocapPose(srcHips, srcQuats, dstHips, dstQuats) {
+    dstHips[0] = srcHips[0];
+    dstHips[1] = srcHips[1];
+    dstHips[2] = srcHips[2];
+    dstQuats.set(srcQuats);
+  }
+
+  function blendMocapPoses(hipsA, quatsA, hipsB, quatsB, t, outHips, outQuats) {
+    if (t <= 0.0001) {
+      copyMocapPose(hipsA, quatsA, outHips, outQuats);
+      return;
+    }
+    if (t >= 0.9999) {
+      copyMocapPose(hipsB, quatsB, outHips, outQuats);
+      return;
+    }
+    outHips[0] = hipsA[0] + (hipsB[0] - hipsA[0]) * t;
+    outHips[1] = hipsA[1] + (hipsB[1] - hipsA[1]) * t;
+    outHips[2] = hipsA[2] + (hipsB[2] - hipsA[2]) * t;
+    for (let i = 0; i < 22; i++) {
+      const off = i * 4;
+      quatSlerpInto(
+        quatsA[off + 0], quatsA[off + 1], quatsA[off + 2], quatsA[off + 3],
+        quatsB[off + 0], quatsB[off + 1], quatsB[off + 2], quatsB[off + 3],
+        t, outQuats, off
+      );
+    }
+  }
+
+  function accumulateMocapWorldQuats(localQuats, outWorld) {
+    for (let i = 0; i < 22; i++) {
+      const off = i * 4;
+      const p = MOCAP_PARENTS[i];
+      if (p < 0) {
+        outWorld[off + 0] = localQuats[off + 0];
+        outWorld[off + 1] = localQuats[off + 1];
+        outWorld[off + 2] = localQuats[off + 2];
+        outWorld[off + 3] = localQuats[off + 3];
+      } else {
+        const po = p * 4;
+        const ax = outWorld[po + 0];
+        const ay = outWorld[po + 1];
+        const az = outWorld[po + 2];
+        const aw = outWorld[po + 3];
+        const bx = localQuats[off + 0];
+        const by = localQuats[off + 1];
+        const bz = localQuats[off + 2];
+        const bw = localQuats[off + 3];
+        const rx = aw * bx + ax * bw + ay * bz - az * by;
+        const ry = aw * by - ax * bz + ay * bw + az * bx;
+        const rz = aw * bz + ax * by - ay * bx + az * bw;
+        const rw = aw * bw - ax * bx - ay * by - az * bz;
+        const invLen = 1 / (Math.hypot(rx, ry, rz, rw) || 1);
+        outWorld[off + 0] = rx * invLen;
+        outWorld[off + 1] = ry * invLen;
+        outWorld[off + 2] = rz * invLen;
+        outWorld[off + 3] = rw * invLen;
+      }
+    }
+  }
+
+  function premultiplyYawWorldQ(worldQ, boneIdx, yawAngle) {
+    if (Math.abs(yawAngle) < 1e-5) return;
+    const half = yawAngle * 0.5;
+    const sy = Math.sin(half);
+    const cy = Math.cos(half);
+    const off = boneIdx * 4;
+    const bx = worldQ[off + 0];
+    const by = worldQ[off + 1];
+    const bz = worldQ[off + 2];
+    const bw = worldQ[off + 3];
+    worldQ[off + 0] = cy * bx + sy * bz;
+    worldQ[off + 1] = cy * by + sy * bw;
+    worldQ[off + 2] = cy * bz - sy * bx;
+    worldQ[off + 3] = cy * bw - sy * by;
+  }
+
+  function readWorldQ(worldQ, boneIdx, targetQuat) {
+    const off = boneIdx * 4;
+    return targetQuat.set(
+      worldQ[off + 0],
+      worldQ[off + 1],
+      worldQ[off + 2],
+      worldQ[off + 3]
+    );
   }
 
   function classifyTrackerRoleFromProfiles(profiles) {
@@ -4329,7 +4903,17 @@
       }
     });
 
-    textures.forEach(function (tex) { if (tex.dispose) tex.dispose(); });
+    const bitmaps = new Set();
+    textures.forEach(function (tex) {
+      if (!tex || (tex.userData && tex.userData.awSharedFallback)) return;
+      if (tex.image && typeof tex.image.close === 'function') {
+        bitmaps.add(tex.image);
+      }
+      if (tex.dispose) tex.dispose();
+    });
+    bitmaps.forEach(function (bmp) {
+      try { bmp.close(); } catch (_err) {}
+    });
     materials.forEach(function (mat) { if (mat.dispose) mat.dispose(); });
     geometries.forEach(function (geo) { if (geo.dispose) geo.dispose(); });
   }
@@ -4715,6 +5299,17 @@
       rightLowerLeg: measureSegment('rightLowerLeg', 'rightFoot', new THREE.Vector3(0, -1, 0))
     };
 
+    function measureArmDroopComp(seg, sideSign) {
+      if (!seg || !seg.dir || seg.dir.y >= -0.15) return null;
+      const angle = Math.min(1.1, Math.atan2(-seg.dir.y, Math.max(0.05, Math.abs(seg.dir.x))));
+      return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sideSign * angle);
+    }
+
+    const armDroopComp = {
+      left: measureArmDroopComp(segments.leftUpperArm, -1),
+      right: measureArmDroopComp(segments.rightUpperArm, 1)
+    };
+
     function measureHandAxes(side) {
       const handKey = side + 'Hand';
       const lowerKey = side + 'LowerArm';
@@ -4926,9 +5521,10 @@
       hipsY,
       headToHipsY: headY - hipsY,
       shoulderWidth,
-      footStanceX: Math.max(0.08, footStanceX),
+      footStanceX: Math.max(0.072, Math.min(0.112, Math.min(footStanceX, shoulderWidth * 0.34))),
       rest,
       segments,
+      armDroopComp,
       handAxes,
       fingers,
       fingerBoneCount: fingers.left.boneCount + fingers.right.boneCount
@@ -5123,6 +5719,58 @@
     return entries;
   }
 
+  const AVATAR_MEM_CACHE_MAX_ENTRIES = 16;
+  const AVATAR_MEM_CACHE_MAX_BYTES = 80 * 1024 * 1024;
+  const AVATAR_MEM_CACHE_ITEM_MAX = 16 * 1024 * 1024;
+  const avatarBufferCache = new Map();
+  let avatarBufferCacheBytes = 0;
+
+  function normalizeAvatarCacheKey(url) {
+    if (typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (trimmed.indexOf('blob:') === 0 || trimmed.indexOf('data:') === 0) return trimmed;
+    try {
+      if (typeof URL === 'function') {
+        const base = typeof window !== 'undefined' && window.location && window.location.href
+          ? window.location.href
+          : undefined;
+        return new URL(trimmed, base).href;
+      }
+    } catch (_err) {}
+    return trimmed;
+  }
+
+  function getCachedAvatarBuffer(url) {
+    const key = normalizeAvatarCacheKey(url);
+    if (!key || !avatarBufferCache.has(key)) return null;
+    const buf = avatarBufferCache.get(key);
+    avatarBufferCache.delete(key);
+    avatarBufferCache.set(key, buf);
+    return buf.slice(0);
+  }
+
+  function setCachedAvatarBuffer(url, buffer) {
+    const key = normalizeAvatarCacheKey(url);
+    if (!key || !buffer || !(buffer instanceof ArrayBuffer)) return;
+    if (key.indexOf('blob:') === 0 || key.indexOf('data:') === 0) return;
+    if (buffer.byteLength <= 0 || buffer.byteLength > AVATAR_MEM_CACHE_ITEM_MAX) return;
+    const copy = buffer.slice(0);
+    if (avatarBufferCache.has(key)) {
+      avatarBufferCacheBytes -= avatarBufferCache.get(key).byteLength;
+      avatarBufferCache.delete(key);
+    }
+    avatarBufferCache.set(key, copy);
+    avatarBufferCacheBytes += copy.byteLength;
+    while (avatarBufferCache.size > AVATAR_MEM_CACHE_MAX_ENTRIES || avatarBufferCacheBytes > AVATAR_MEM_CACHE_MAX_BYTES) {
+      const oldestKey = avatarBufferCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldBuf = avatarBufferCache.get(oldestKey);
+      avatarBufferCache.delete(oldestKey);
+      avatarBufferCacheBytes -= oldBuf ? oldBuf.byteLength : 0;
+    }
+  }
+
   function registerComponents(AF, THREE) {
     if (!AF || !THREE) return;
 
@@ -5217,8 +5865,425 @@
       return meshoptLoadPromise;
     }
 
-    function createVrmAwareLoader() {
+
+    function getAvatarMaxTextureDim(sceneEl) {
+      try {
+        if (typeof window !== 'undefined' && window.AWorldsGraphics && typeof window.AWorldsGraphics.getController === 'function') {
+          const ctrl = window.AWorldsGraphics.getController(sceneEl);
+          const q = ctrl && typeof ctrl.getQuality === 'function' ? ctrl.getQuality() : '';
+          if (q === 'low') return 512;
+          if (q === 'medium') return 1024;
+          if (q === 'high') return 2048;
+          if (q === 'ultra') return 2048;
+        }
+      } catch (_err) {}
+      return 2048;
+    }
+
+    function nextAnimationFrame() {
+      return new Promise(function (resolve) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(function () { resolve(); });
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
+    }
+
+    function closeBitmapMap(bitmapMap) {
+      if (!bitmapMap || typeof bitmapMap.forEach !== 'function') return;
+      bitmapMap.forEach(function (bmp) {
+        if (bmp && typeof bmp.close === 'function') {
+          try { bmp.close(); } catch (_err) {}
+        }
+      });
+      bitmapMap.clear();
+    }
+
+    let avatarWorkerPool = null;
+    let avatarWorkerPoolDisabled = false;
+
+    function buildAvatarWorkerSource() {
+      return [
+        '"use strict";',
+        'const CACHE_NAME = "aw-avatar-v1";',
+        'const MAX_CACHE_BYTES = 42 * 1024 * 1024;',
+        'function decodeBase64ToBytes(b64) {',
+        '  const bin = atob(b64);',
+        '  const out = new Uint8Array(bin.length);',
+        '  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);',
+        '  return out;',
+        '}',
+        'function parseGlbContainer(buffer) {',
+        '  const bytes = new Uint8Array(buffer);',
+        '  if (bytes.byteLength < 20) return null;',
+        '  const view = new DataView(buffer);',
+        '  if (view.getUint32(0, true) === 0x46546c67) {',
+        '    const jsonLen = view.getUint32(12, true);',
+        '    const jsonType = view.getUint32(16, true);',
+        '    if (jsonType !== 0x4e4f534a || 20 + jsonLen > bytes.byteLength) return null;',
+        '    const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));',
+        '    let binOffset = 0;',
+        '    let binLength = 0;',
+        '    const c1 = 20 + jsonLen;',
+        '    if (c1 + 8 <= bytes.byteLength) {',
+        '      const len1 = view.getUint32(c1, true);',
+        '      const type1 = view.getUint32(c1 + 4, true);',
+        '      if (type1 === 0x004e4942 && c1 + 8 + len1 <= bytes.byteLength) {',
+        '        binOffset = c1 + 8;',
+        '        binLength = len1;',
+        '      }',
+        '    }',
+        '    return { json, binOffset, binLength };',
+        '  }',
+        '  if (bytes[0] === 0x7b) {',
+        '    return { json: JSON.parse(new TextDecoder().decode(bytes)), binOffset: 0, binLength: 0 };',
+        '  }',
+        '  return null;',
+        '}',
+        'function inspectCompression(json) {',
+        '  const out = { draco: false, meshopt: false, ktx2: false, extensions: [] };',
+        '  if (!json) return out;',
+        '  const seen = new Set();',
+        '  const lists = [json.extensionsUsed, json.extensionsRequired];',
+        '  for (let l = 0; l < lists.length; l++) {',
+        '    const arr = lists[l];',
+        '    if (!Array.isArray(arr)) continue;',
+        '    for (let i = 0; i < arr.length; i++) {',
+        '      if (typeof arr[i] === "string") seen.add(arr[i]);',
+        '    }',
+        '  }',
+        '  out.extensions = Array.from(seen);',
+        '  out.draco = seen.has("KHR_draco_mesh_compression");',
+        '  out.meshopt = seen.has("EXT_meshopt_compression");',
+        '  out.ktx2 = seen.has("KHR_texture_basisu");',
+        '  return out;',
+        '}',
+        'async function fetchWithCache(url, useCache) {',
+        '  const canCache = Boolean(useCache && typeof caches !== "undefined" && typeof url === "string" && url.indexOf("https://") === 0);',
+        '  if (canCache) {',
+        '    try {',
+        '      const cache = await caches.open(CACHE_NAME);',
+        '      const hit = await cache.match(url);',
+        '      if (hit && hit.ok) return await hit.arrayBuffer();',
+        '    } catch (_e) {}',
+        '  }',
+        '  const resp = await fetch(url);',
+        '  if (!resp.ok) throw new Error("HTTP " + resp.status);',
+        '  const buf = await resp.arrayBuffer();',
+        '  if (canCache && buf.byteLength > 0 && buf.byteLength <= MAX_CACHE_BYTES) {',
+        '    caches.open(CACHE_NAME).then(function (cache) {',
+        '      const ct = resp.headers.get("content-type") || "model/gltf-binary";',
+        '      return cache.put(url, new Response(buf.slice(0), { status: 200, headers: { "content-type": ct } }));',
+        '    }).catch(function () {});',
+        '  }',
+        '  return buf;',
+        '}',
+        'async function decodeImageFromSpec(imgDef, json, buffer, binOffset, binLength, maxTexSize) {',
+        '  if (!imgDef || typeof createImageBitmap !== "function") return null;',
+        '  const mime = typeof imgDef.mimeType === "string" ? imgDef.mimeType.toLowerCase() : "";',
+        '  if (mime === "image/ktx2" || mime === "image/basis") return null;',
+        '  let blob = null;',
+        '  if (typeof imgDef.bufferView === "number" && binLength > 0 && Array.isArray(json.bufferViews)) {',
+        '    const bv = json.bufferViews[imgDef.bufferView];',
+        '    if (!bv || !Number.isFinite(bv.byteLength) || bv.byteLength <= 0) return null;',
+        '    const off = binOffset + (Number.isFinite(bv.byteOffset) ? bv.byteOffset : 0);',
+        '    if (off < binOffset || off + bv.byteLength > buffer.byteLength) return null;',
+        '    blob = new Blob([new Uint8Array(buffer, off, bv.byteLength)], { type: mime || "application/octet-stream" });',
+        '  } else if (typeof imgDef.uri === "string" && imgDef.uri.indexOf("data:image/") === 0) {',
+        '    const comma = imgDef.uri.indexOf(",");',
+        '    if (comma < 0) return null;',
+        '    const meta = imgDef.uri.slice(5, comma);',
+        '    const dataMime = meta.split(";")[0] || mime || "image/png";',
+        '    if (dataMime.indexOf("ktx2") >= 0 || dataMime.indexOf("basis") >= 0) return null;',
+        '    if (meta.indexOf(";base64") < 0) return null;',
+        '    blob = new Blob([decodeBase64ToBytes(imgDef.uri.slice(comma + 1))], { type: dataMime });',
+        '  }',
+        '  if (!blob) return null;',
+        '  const opts = { premultiplyAlpha: "none", colorSpaceConversion: "none" };',
+        '  let bmp;',
+        '  try {',
+        '    bmp = await createImageBitmap(blob, opts);',
+        '  } catch (_err) {',
+        '    bmp = await createImageBitmap(blob);',
+        '  }',
+        '  if (maxTexSize > 0 && bmp && (bmp.width > maxTexSize || bmp.height > maxTexSize)) {',
+        '    const scale = maxTexSize / Math.max(bmp.width, bmp.height);',
+        '    const rw = Math.max(4, Math.round(bmp.width * scale));',
+        '    const rh = Math.max(4, Math.round(bmp.height * scale));',
+        '    try {',
+        '      const resized = await createImageBitmap(bmp, { resizeWidth: rw, resizeHeight: rh, resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });',
+        '      bmp.close();',
+        '      bmp = resized;',
+        '    } catch (_resizeErr) {}',
+        '  }',
+        '  return bmp;',
+        '}',
+        'self.onmessage = async function (evt) {',
+        '  const msg = evt.data || {};',
+        '  const id = msg.id;',
+        '  let buffer = msg.buffer || null;',
+        '  try {',
+        '    if (!buffer) {',
+        '      buffer = await fetchWithCache(msg.url, msg.useCache !== false);',
+        '    }',
+        '  } catch (err) {',
+        '    self.postMessage({ id, ok: false, fetchFailed: true, error: err && err.message ? err.message : "fetch-failed" });',
+        '    return;',
+        '  }',
+        '  try {',
+        '    const parsed = parseGlbContainer(buffer);',
+        '    const comp = inspectCompression(parsed ? parsed.json : null);',
+        '    const bitmaps = [];',
+        '    const transfer = [buffer];',
+        '    if (parsed && parsed.json && Array.isArray(parsed.json.images) && typeof createImageBitmap === "function") {',
+        '      const imgs = parsed.json.images;',
+        '      for (let i = 0; i < imgs.length; i++) {',
+        '        try {',
+        '          const bmp = await decodeImageFromSpec(imgs[i], parsed.json, buffer, parsed.binOffset, parsed.binLength, msg.maxTexSize || 0);',
+        '          if (bmp) {',
+        '            bitmaps.push({ index: i, bitmap: bmp });',
+        '            transfer.push(bmp);',
+        '          }',
+        '        } catch (_imgErr) {}',
+        '      }',
+        '    }',
+        '    self.postMessage({ id, ok: true, buffer, comp, bitmaps }, transfer);',
+        '  } catch (err) {',
+        '    try {',
+        '      self.postMessage({ id, ok: true, buffer, comp: { draco: false, meshopt: false, ktx2: false, extensions: [] }, bitmaps: [] }, [buffer]);',
+        '    } catch (_postErr) {',
+        '      self.postMessage({ id, ok: false, error: err && err.message ? err.message : "decode-failed" });',
+        '    }',
+        '  }',
+        '};'
+      ].join('\n');
+    }
+
+    function getAvatarWorkerPool() {
+      if (avatarWorkerPool) return avatarWorkerPool;
+      if (avatarWorkerPoolDisabled) return null;
+      if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL !== 'function' || typeof URL.createObjectURL !== 'function') {
+        avatarWorkerPoolDisabled = true;
+        return null;
+      }
+      try {
+        const blob = new Blob([buildAvatarWorkerSource()], { type: 'application/javascript' });
+        const scriptUrl = URL.createObjectURL(blob);
+        const hc = typeof navigator !== 'undefined' && Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : 4;
+        const size = Math.max(2, Math.min(4, Math.floor(hc / 2) || 2));
+        const workers = [];
+        const pending = new Map();
+        const queue = [];
+        let nextJobId = 1;
+
+        function dispatchNext() {
+          while (queue.length > 0) {
+            let free = null;
+            for (let i = 0; i < workers.length; i++) {
+              if (!workers[i].busy) {
+                free = workers[i];
+                break;
+              }
+            }
+            if (!free) return;
+            queue.sort(function (a, b) { return a.getPriority() - b.getPriority(); });
+            const job = queue.shift();
+            if (job.isCancelled && job.isCancelled()) {
+              job.resolve(null);
+              continue;
+            }
+            free.busy = true;
+            free.jobId = job.id;
+            pending.set(job.id, { job, slot: free });
+            const payload = {
+              id: job.id,
+              url: job.url,
+              buffer: job.buffer || null,
+              maxTexSize: job.maxTexSize || 0,
+              useCache: job.useCache !== false
+            };
+            const transfer = job.buffer ? [job.buffer] : [];
+            try {
+              free.worker.postMessage(payload, transfer);
+            } catch (err) {
+              free.busy = false;
+              free.jobId = 0;
+              pending.delete(job.id);
+              job.reject(err);
+            }
+          }
+        }
+
+        for (let i = 0; i < size; i++) {
+          const worker = new Worker(scriptUrl);
+          const slot = { worker, busy: false, jobId: 0 };
+          worker.onmessage = function (evt) {
+            const data = evt.data || {};
+            const entry = pending.get(data.id);
+            slot.busy = false;
+            slot.jobId = 0;
+            if (entry) {
+              pending.delete(data.id);
+              if (data.ok) {
+                entry.job.resolve(data);
+              } else {
+                const err = new Error(data.error || 'worker-error');
+                err.fetchFailed = Boolean(data.fetchFailed);
+                entry.job.reject(err);
+              }
+            }
+            dispatchNext();
+          };
+          worker.onerror = function (errEvt) {
+            const entry = slot.jobId ? pending.get(slot.jobId) : null;
+            slot.busy = false;
+            slot.jobId = 0;
+            if (entry) {
+              pending.delete(entry.job.id);
+              entry.job.reject(new Error(errEvt && errEvt.message ? errEvt.message : 'worker-crashed'));
+            }
+            dispatchNext();
+          };
+          workers.push(slot);
+        }
+
+        avatarWorkerPool = {
+          submit(opts) {
+            return new Promise(function (resolve, reject) {
+              const id = nextJobId++;
+              queue.push({
+                id,
+                url: opts.url || '',
+                buffer: opts.buffer || null,
+                maxTexSize: opts.maxTexSize || 0,
+                useCache: opts.useCache !== false,
+                getPriority: typeof opts.getPriority === 'function' ? opts.getPriority : function () { return 100; },
+                isCancelled: typeof opts.isCancelled === 'function' ? opts.isCancelled : null,
+                resolve,
+                reject
+              });
+              dispatchNext();
+            });
+          }
+        };
+        return avatarWorkerPool;
+      } catch (_err) {
+        avatarWorkerPoolDisabled = true;
+        return null;
+      }
+    }
+
+    const sceneAssemblyQueues = new WeakMap();
+
+    function enqueueAvatarAssembly(sceneEl, getPriority, isCancelled, taskFn) {
+      if (!sceneEl) {
+        return isCancelled && isCancelled() ? Promise.resolve() : Promise.resolve().then(taskFn);
+      }
+      let q = sceneAssemblyQueues.get(sceneEl);
+      if (!q) {
+        q = { running: false, items: [] };
+        sceneAssemblyQueues.set(sceneEl, q);
+      }
+      return new Promise(function (resolve, reject) {
+        q.items.push({
+          getPriority: typeof getPriority === 'function' ? getPriority : function () { return 100; },
+          isCancelled: typeof isCancelled === 'function' ? isCancelled : null,
+          taskFn,
+          resolve,
+          reject
+        });
+        if (!q.running) {
+          q.running = true;
+          const drain = function () {
+            if (q.items.length === 0) {
+              q.running = false;
+              return;
+            }
+            q.items.sort(function (a, b) { return a.getPriority() - b.getPriority(); });
+            const item = q.items.shift();
+            if (item.isCancelled && item.isCancelled()) {
+              item.resolve(null);
+              drain();
+              return;
+            }
+            nextAnimationFrame().then(function () {
+              if (item.isCancelled && item.isCancelled()) return null;
+              return item.taskFn();
+            }).then(function (res) {
+              item.resolve(res);
+              drain();
+            }, function (err) {
+              item.reject(err);
+              drain();
+            });
+          };
+          drain();
+        }
+      });
+    }
+
+    const GLTF_FILTER_MAP = {
+      9728: THREE.NearestFilter,
+      9729: THREE.LinearFilter,
+      9984: THREE.NearestMipmapNearestFilter,
+      9985: THREE.LinearMipmapNearestFilter,
+      9986: THREE.NearestMipmapLinearFilter,
+      9987: THREE.LinearMipmapLinearFilter
+    };
+
+    const GLTF_WRAP_MAP = {
+      33071: THREE.ClampToEdgeWrapping,
+      33648: THREE.MirroredRepeatWrapping,
+      10497: THREE.RepeatWrapping
+    };
+
+    function createVrmAwareLoader(predecodedBitmaps) {
       const loader = new THREE.GLTFLoader();
+      if (predecodedBitmaps && predecodedBitmaps.size > 0) {
+        loader.register(function (parser) {
+          const texCache = new Map();
+          return {
+            name: 'aw_predecoded_textures',
+            loadTexture: function (textureIndex) {
+              const json = parser.json;
+              const textureDef = json && json.textures ? json.textures[textureIndex] : null;
+              if (!textureDef) return null;
+              if (textureDef.extensions && textureDef.extensions.KHR_texture_basisu) return null;
+              let sourceIndex = textureDef.source;
+              if (sourceIndex === undefined && textureDef.extensions) {
+                if (textureDef.extensions.EXT_texture_webp && textureDef.extensions.EXT_texture_webp.source !== undefined) {
+                  sourceIndex = textureDef.extensions.EXT_texture_webp.source;
+                } else if (textureDef.extensions.EXT_texture_avif && textureDef.extensions.EXT_texture_avif.source !== undefined) {
+                  sourceIndex = textureDef.extensions.EXT_texture_avif.source;
+                }
+              }
+              if (sourceIndex === undefined || !predecodedBitmaps.has(sourceIndex)) return null;
+              const samplerKey = textureDef.sampler !== undefined ? textureDef.sampler : -1;
+              const cacheKey = sourceIndex + ':' + samplerKey;
+              if (texCache.has(cacheKey)) return texCache.get(cacheKey);
+              const bmp = predecodedBitmaps.get(sourceIndex);
+              const tex = new THREE.Texture(bmp);
+              tex.flipY = false;
+              const sourceDef = json.images ? json.images[sourceIndex] : null;
+              tex.name = textureDef.name || (sourceDef && sourceDef.name) || '';
+              const sampler = (json.samplers && textureDef.sampler !== undefined) ? (json.samplers[textureDef.sampler] || {}) : {};
+              tex.magFilter = GLTF_FILTER_MAP[sampler.magFilter] || THREE.LinearFilter;
+              tex.minFilter = GLTF_FILTER_MAP[sampler.minFilter] || THREE.LinearMipmapLinearFilter;
+              tex.wrapS = GLTF_WRAP_MAP[sampler.wrapS] || THREE.RepeatWrapping;
+              tex.wrapT = GLTF_WRAP_MAP[sampler.wrapT] || THREE.RepeatWrapping;
+              tex.generateMipmaps = tex.minFilter !== THREE.NearestFilter && tex.minFilter !== THREE.LinearFilter;
+              tex.needsUpdate = true;
+              if (parser.associations && typeof parser.associations.set === 'function') {
+                parser.associations.set(tex, { textures: textureIndex });
+              }
+              const promise = Promise.resolve(tex);
+              texCache.set(cacheKey, promise);
+              return promise;
+            }
+          };
+        });
+      }
       const vrmExts = ['VRM', 'VRMC_vrm', 'VRMC_materials_mtoon', 'VRMC_springBone', 'VRMC_springBone_extended_collider', 'VRMC_node_constraint'];
       for (let i = 0; i < vrmExts.length; i++) {
         (function (extName) {
@@ -5228,8 +6293,8 @@
       return loader;
     }
 
-    function createConfiguredLoader(sceneEl, compFlags) {
-      const loader = createVrmAwareLoader();
+    function createConfiguredLoader(sceneEl, compFlags, predecodedBitmaps) {
+      const loader = createVrmAwareLoader(predecodedBitmaps);
       if (!compFlags) return Promise.resolve(loader);
       const tasks = [];
 
@@ -5721,7 +6786,16 @@
             turnAccum: 0,
             lastStepSide: -1,
             halfStrideBind: 0.22,
-            liftHeightBind: 0.08
+            liftHeightBind: 0.08,
+            runBlend: 0,
+            sprintBlend: 0,
+            cadenceHz: 0,
+            idlePhase01: 0,
+            jumpPhase01: 0,
+            crouchIdlePhase01: 0,
+            legYawOffset: 0,
+            crouchWeight: 0,
+            turnMoveBlend: 0
           };
           this._fbt = {
             active: false,
@@ -5888,6 +6962,25 @@
           this._hasBodyYaw = false;
         },
 
+        _getStreamPriority: function () {
+          if (!this._standProxy && (!this.el || !this.el.hasAttribute || !this.el.hasAttribute('data-aw-remote'))) {
+            return 0;
+          }
+          const sceneEl = this.el && this.el.sceneEl;
+          const cam = sceneEl && sceneEl.camera;
+          if (!cam || !this.el || !this.el.object3D) return 20;
+          const camPos = new THREE.Vector3();
+          const objPos = new THREE.Vector3();
+          const camDir = new THREE.Vector3();
+          cam.getWorldPosition(camPos);
+          this.el.object3D.getWorldPosition(objPos);
+          const dist = camPos.distanceTo(objPos);
+          cam.getWorldDirection(camDir);
+          const toObj = objPos.sub(camPos);
+          const inFront = toObj.lengthSq() > 1e-6 ? toObj.normalize().dot(camDir) : 1;
+          return Math.max(1, dist - (inFront > 0.25 ? 6 : 0));
+        },
+
         load: function (src) {
           const self = this;
           const gen = ++this._loadGen;
@@ -5898,58 +6991,172 @@
             return;
           }
 
-          function handleLoaded(gltf) {
-            if (gen !== self._loadGen) {
-              if (gltf && gltf.scene) disposeObject3D(gltf.scene);
-              return;
-            }
-            const json = (gltf && gltf.parser && gltf.parser.json) ? gltf.parser.json : null;
-            const parsedMToon = parseMToonFromGltfJson(json);
-            if (parsedMToon.count === 0) {
-              self._onGltfLoaded(url, gltf, parsedMToon, null);
-              return;
-            }
-            loadMToonTextures(THREE, gltf, parsedMToon).then(function (resolvedTextures) {
-              if (gen !== self._loadGen) {
-                if (gltf && gltf.scene) disposeObject3D(gltf.scene);
-                return;
-              }
-              self._onGltfLoaded(url, gltf, parsedMToon, resolvedTextures);
-            });
-          }
+          const isStale = function () {
+            return gen !== self._loadGen || !self.el || !self.el.isConnected;
+          };
+          const getPriority = function () {
+            return self._getStreamPriority();
+          };
 
           function handleError(err) {
-            if (gen !== self._loadGen) return;
+            if (isStale()) return;
             const reason = (err && err.message) ? err.message : 'load-error';
             self._activateRobot(url, true, reason);
           }
 
           if (typeof fetch !== 'function') {
-            this._loader.load(url, handleLoaded, undefined, handleError);
+            this._loader.load(url, function (gltf) {
+              if (isStale()) {
+                if (gltf && gltf.scene) disposeObject3D(gltf.scene);
+                return;
+              }
+              const json = (gltf && gltf.parser && gltf.parser.json) ? gltf.parser.json : null;
+              const parsedMToon = parseMToonFromGltfJson(json);
+              if (parsedMToon.count === 0) {
+                self._onGltfLoaded(url, gltf, parsedMToon, null, gen);
+                return;
+              }
+              loadMToonTextures(THREE, gltf, parsedMToon).then(function (resolvedTextures) {
+                if (isStale()) {
+                  if (gltf && gltf.scene) disposeObject3D(gltf.scene);
+                  return;
+                }
+                self._onGltfLoaded(url, gltf, parsedMToon, resolvedTextures, gen);
+              });
+            }, undefined, handleError);
             return;
           }
 
-          fetch(url).then(function (resp) {
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            return resp.arrayBuffer();
-          }).then(function (buffer) {
-            if (gen !== self._loadGen) return;
-            const comp = inspectGltfCompressionExtensions(buffer);
-            return createConfiguredLoader(self.el.sceneEl, comp).then(function (loader) {
-              if (gen !== self._loadGen) return;
-              const resourcePath = THREE.LoaderUtils && typeof THREE.LoaderUtils.extractUrlBase === 'function'
-                ? THREE.LoaderUtils.extractUrlBase(url)
-                : '';
-              loader.parse(buffer, resourcePath, handleLoaded, handleError);
+          const tierMaxTex = getAvatarMaxTextureDim(self.el.sceneEl);
+          const maxTexSize = self._standProxy ? Math.min(tierMaxTex, 1024) : tierMaxTex;
+          const cachedBuf = getCachedAvatarBuffer(url);
+          const pool = getAvatarWorkerPool();
+
+          function acquireDecoded() {
+            if (pool) {
+              return pool.submit({
+                url,
+                buffer: cachedBuf,
+                maxTexSize,
+                useCache: true,
+                getPriority,
+                isCancelled: isStale
+              }).catch(function (err) {
+                if (isStale()) return null;
+                if (err && err.fetchFailed && !cachedBuf) {
+                  return fetch(url).then(function (resp) {
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return resp.arrayBuffer();
+                  }).then(function (buf) {
+                    if (isStale()) return null;
+                    setCachedAvatarBuffer(url, buf);
+                    return pool.submit({
+                      url,
+                      buffer: buf,
+                      maxTexSize,
+                      useCache: false,
+                      getPriority,
+                      isCancelled: isStale
+                    }).catch(function () {
+                      return { buffer: getCachedAvatarBuffer(url) || buf, comp: null, bitmaps: [] };
+                    });
+                  });
+                }
+                if (cachedBuf) {
+                  return { buffer: getCachedAvatarBuffer(url), comp: null, bitmaps: [] };
+                }
+                return fetch(url).then(function (resp) {
+                  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                  return resp.arrayBuffer();
+                }).then(function (buf) {
+                  setCachedAvatarBuffer(url, buf);
+                  return { buffer: buf, comp: null, bitmaps: [] };
+                });
+              });
+            }
+            if (cachedBuf) {
+              return Promise.resolve({ buffer: cachedBuf, comp: null, bitmaps: [] });
+            }
+            return fetch(url).then(function (resp) {
+              if (!resp.ok) throw new Error('HTTP ' + resp.status);
+              return resp.arrayBuffer();
+            }).then(function (buf) {
+              setCachedAvatarBuffer(url, buf);
+              return { buffer: buf, comp: null, bitmaps: [] };
+            });
+          }
+
+          acquireDecoded().then(function (decoded) {
+            if (!decoded || !decoded.buffer || isStale()) {
+              if (decoded && Array.isArray(decoded.bitmaps)) {
+                for (let i = 0; i < decoded.bitmaps.length; i++) {
+                  const b = decoded.bitmaps[i] && decoded.bitmaps[i].bitmap;
+                  if (b && typeof b.close === 'function') {
+                    try { b.close(); } catch (_err) {}
+                  }
+                }
+              }
+              return;
+            }
+            if (!cachedBuf) {
+              setCachedAvatarBuffer(url, decoded.buffer);
+            }
+            const bitmapMap = new Map();
+            if (Array.isArray(decoded.bitmaps)) {
+              for (let i = 0; i < decoded.bitmaps.length; i++) {
+                const item = decoded.bitmaps[i];
+                if (item && item.bitmap) bitmapMap.set(item.index, item.bitmap);
+              }
+            }
+            const comp = decoded.comp || inspectGltfCompressionExtensions(decoded.buffer);
+            return enqueueAvatarAssembly(self.el.sceneEl, getPriority, isStale, function () {
+              if (isStale()) {
+                closeBitmapMap(bitmapMap);
+                return null;
+              }
+              return createConfiguredLoader(self.el.sceneEl, comp, bitmapMap).then(function (loader) {
+                if (isStale()) {
+                  closeBitmapMap(bitmapMap);
+                  return null;
+                }
+                const resourcePath = THREE.LoaderUtils && typeof THREE.LoaderUtils.extractUrlBase === 'function'
+                  ? THREE.LoaderUtils.extractUrlBase(url)
+                  : '';
+                return new Promise(function (resolve, reject) {
+                  loader.parse(decoded.buffer, resourcePath, resolve, reject);
+                });
+              }).then(function (gltf) {
+                if (!gltf || isStale()) {
+                  if (gltf && gltf.scene) disposeObject3D(gltf.scene);
+                  else closeBitmapMap(bitmapMap);
+                  return null;
+                }
+                const json = (gltf && gltf.parser && gltf.parser.json) ? gltf.parser.json : null;
+                const parsedMToon = parseMToonFromGltfJson(json);
+                const mtoonPromise = parsedMToon.count === 0
+                  ? Promise.resolve(null)
+                  : loadMToonTextures(THREE, gltf, parsedMToon);
+                return mtoonPromise.then(function (resolvedTextures) {
+                  if (isStale()) {
+                    if (gltf && gltf.scene) disposeObject3D(gltf.scene);
+                    return null;
+                  }
+                  return self._onGltfLoaded(url, gltf, parsedMToon, resolvedTextures, gen);
+                });
+              });
             });
           }).catch(handleError);
         },
 
-        _onGltfLoaded: function (src, gltf, preParsedMToon, resolvedMToonTextures) {
+        _onGltfLoaded: function (src, gltf, preParsedMToon, resolvedMToonTextures, expectedGen) {
+          const self = this;
+          const isStale = function () {
+            return (expectedGen !== undefined && expectedGen !== self._loadGen) || !self.el || !self.el.isConnected;
+          };
           const sceneRoot = gltf && (gltf.scene || (gltf.scenes && gltf.scenes[0]));
           if (!sceneRoot) {
             this._activateRobot(src, true, 'empty-scene');
-            return;
+            return Promise.resolve();
           }
 
           let hasMesh = false;
@@ -5957,7 +7164,7 @@
           if (!hasMesh) {
             disposeObject3D(sceneRoot);
             this._activateRobot(src, true, 'no-meshes');
-            return;
+            return Promise.resolve();
           }
 
           const json = (gltf.parser && gltf.parser.json) ? gltf.parser.json : null;
@@ -5968,114 +7175,153 @@
           if (!check.valid) {
             disposeObject3D(sceneRoot);
             this._activateRobot(src, true, 'unsupported-non-humanoid');
-            return;
+            return Promise.resolve();
           }
 
-          this._clearCurrentModel();
-          this._modelRoot = sceneRoot;
-          this._bones = resolved.bones;
-          this._format = parsed.format;
-          this._isFallback = false;
-
-          const measurement = new THREE.Group();
-          measurement.add(this._modelRoot);
-          this._bind = captureBindPose(THREE, measurement, this._modelRoot, this._bones, parsed.firstPerson, parsed.format);
-          this._wrapper.quaternion.identity();
-          this._wrapper.add(this._modelRoot);
-          this._constraints = buildRuntimeConstraints(THREE, parseNodeConstraintsFromGltfJson(json), resolved.nodeMap);
-          this._springBones = buildRuntimeSpringBones(THREE, parseSpringBonesFromGltfJson(json), resolved.nodeMap, this._wrapper);
-          if (this._springBones) {
-            registerSpringAvatar(this.el.sceneEl, this);
-          }
-
-          const parsedMToon = preParsedMToon || parseMToonFromGltfJson(json);
-          this._mtoon = applyMToonMaterialsToModel(
-            THREE,
-            this._modelRoot,
-            gltf,
-            parsedMToon,
-            resolvedMToonTextures || { srgb: {}, linear: {} }
-          );
-
-          this._fpState = setupFirstPersonVisibility(
-            THREE,
-            this._modelRoot,
-            this._bones,
-            parsed.firstPerson,
-            resolved.nodeMap,
-            resolved.meshNodeMap,
-            this.data.thirdPersonLayer,
-            this.data.firstPersonOnlyLayer,
-            this.data.firstPersonHide
-          );
-
-          if (this._mtoon) {
-            attachMToonOutlinesToModel(THREE, this._modelRoot, this._mtoon, this._fpState);
-            remapMaterialMapsForMToon(resolved.materialMap, resolved.materialNameMap, this._mtoon);
-            registerMToonAvatar(this.el.sceneEl, this);
-          }
-
-          this._expressions = buildRuntimeExpressions(
-            THREE,
-            parseExpressionsFromGltfJson(json),
-            parseLookAtFromGltfJson(json),
-            this._bones,
-            this._bind,
-            resolved.nodeMap,
-            resolved.meshNodeMap,
-            resolved.materialMap,
-            resolved.materialNameMap,
-            this._fpState ? this._fpState.splitClones : null,
-            this._mtoon ? this._mtoon.outlineBySurface : null
-          );
-          if (this._pendingExpression) {
-            this._expressions.setExpression(this._pendingExpression.name, this._pendingExpression.weight);
-          }
-          if (this._pendingLookTarget) {
-            this._expressions.setLookTarget(this._pendingLookTarget);
-          }
-
-          this._setupNonHumanoidAnimations(gltf);
-          this._toggles = discoverAvatarToggles(this._modelRoot, this._bones, this._fpState, this._mtoon);
-
-          this._applyScale();
-
-          const sceneEl = this.el.sceneEl;
-          if (sceneEl && sceneEl.renderer && sceneEl.camera && this._modelRoot) {
-            const hasParallel = Boolean(
-              typeof sceneEl.renderer.compileAsync === 'function' &&
-              sceneEl.renderer.extensions &&
-              sceneEl.renderer.extensions.has('KHR_parallel_shader_compile')
+          return nextAnimationFrame().then(function () {
+            if (isStale()) {
+              disposeObject3D(sceneRoot);
+              return null;
+            }
+            const measurement = new THREE.Group();
+            measurement.add(sceneRoot);
+            const bind = captureBindPose(THREE, measurement, sceneRoot, resolved.bones, parsed.firstPerson, parsed.format);
+            const constraints = buildRuntimeConstraints(THREE, parseNodeConstraintsFromGltfJson(json), resolved.nodeMap);
+            const parsedMToon = preParsedMToon || parseMToonFromGltfJson(json);
+            const mtoonState = applyMToonMaterialsToModel(
+              THREE,
+              sceneRoot,
+              gltf,
+              parsedMToon,
+              resolvedMToonTextures || { srgb: {}, linear: {} }
             );
-            if (hasParallel) {
-              try {
-                const warm = sceneEl.renderer.compileAsync(this._modelRoot, sceneEl.camera, sceneEl.object3D);
-                if (warm && typeof warm.catch === 'function') {
-                  warm.catch(function () {});
-                }
-              } catch (_err) {}
-            }
-            if (mirrors && typeof mirrors.compileForMirror === 'function') {
-              mirrors.compileForMirror(sceneEl, this._modelRoot);
-            }
-          }
+            return nextAnimationFrame().then(function () {
+              if (isStale()) {
+                disposeObject3D(sceneRoot);
+                return null;
+              }
+              const fpState = setupFirstPersonVisibility(
+                THREE,
+                sceneRoot,
+                resolved.bones,
+                parsed.firstPerson,
+                resolved.nodeMap,
+                resolved.meshNodeMap,
+                self.data.thirdPersonLayer,
+                self.data.firstPersonOnlyLayer,
+                self.data.firstPersonHide
+              );
+              if (mtoonState) {
+                attachMToonOutlinesToModel(THREE, sceneRoot, mtoonState, fpState);
+                remapMaterialMapsForMToon(resolved.materialMap, resolved.materialNameMap, mtoonState);
+              }
+              const expressions = buildRuntimeExpressions(
+                THREE,
+                parseExpressionsFromGltfJson(json),
+                parseLookAtFromGltfJson(json),
+                resolved.bones,
+                bind,
+                resolved.nodeMap,
+                resolved.meshNodeMap,
+                resolved.materialMap,
+                resolved.materialNameMap,
+                fpState ? fpState.splitClones : null,
+                mtoonState ? mtoonState.outlineBySurface : null
+              );
 
-          this.el.emit('aw-avatar-loaded', {
-            src,
-            format: this._format,
-            isFallback: false,
-            boneCount: Object.keys(this._bones).length,
-            fingerBoneCount: this._bind.fingerBoneCount || 0,
-            springJointCount: this._springBones ? this._springBones.joints.length : 0,
-            mtoonMaterialCount: this._mtoon ? this._mtoon.materials.length : 0,
-            mtoonOutlineCount: this._mtoon ? this._mtoon.outlineMeshes.length : 0,
-            expressionCount: this._expressions ? this._expressions.count : 0,
-            lookAtType: this._expressions ? this._expressions.lookAtType : 'none',
-            animationTrackCount: this._animationTrackCount,
-            toggleCount: this._toggles.length,
-            eyeHeight: this._bind.eyeHeight,
-            scale: this._scale
-          }, true);
+              self._clearCurrentModel();
+              self._modelRoot = sceneRoot;
+              self._bones = resolved.bones;
+              self._format = parsed.format;
+              self._isFallback = false;
+              self._bind = bind;
+              self._wrapper.quaternion.identity();
+              self._wrapper.add(self._modelRoot);
+              self._constraints = constraints;
+              self._springBones = buildRuntimeSpringBones(THREE, parseSpringBonesFromGltfJson(json), resolved.nodeMap, self._wrapper);
+              if (self._springBones) {
+                registerSpringAvatar(self.el.sceneEl, self);
+              }
+              self._mtoon = mtoonState;
+              if (self._mtoon) {
+                registerMToonAvatar(self.el.sceneEl, self);
+              }
+              self._fpState = fpState;
+              self._expressions = expressions;
+              if (self._pendingExpression) {
+                self._expressions.setExpression(self._pendingExpression.name, self._pendingExpression.weight);
+              }
+              if (self._pendingLookTarget) {
+                self._expressions.setLookTarget(self._pendingLookTarget);
+              }
+
+              self._setupNonHumanoidAnimations(gltf);
+              self._toggles = discoverAvatarToggles(self._modelRoot, self._bones, self._fpState, self._mtoon);
+              self._applyScale();
+
+              const sceneEl = self.el.sceneEl;
+              const hideUntilWarm = !self._standProxy && Boolean(sceneEl && sceneEl.renderer);
+              if (hideUntilWarm) {
+                self._modelRoot.visible = false;
+              }
+
+              let warmPromise = Promise.resolve();
+              if (sceneEl && sceneEl.renderer && sceneEl.camera && self._modelRoot) {
+                const renderer = sceneEl.renderer;
+                const texWarm = warmObjectTextures(renderer, self._modelRoot, 4.0);
+                warmPromise = texWarm.then(function () {
+                  if (isStale()) return;
+                  const tasks = [];
+                  const hasParallel = Boolean(
+                    typeof renderer.compileAsync === 'function' &&
+                    renderer.extensions &&
+                    renderer.extensions.has('KHR_parallel_shader_compile')
+                  );
+                  if (hasParallel && !self._standProxy) {
+                    const prevVis = self._modelRoot.visible;
+                    self._modelRoot.visible = true;
+                    try {
+                      const mainWarm = renderer.compileAsync(self._modelRoot, sceneEl.camera, sceneEl.object3D);
+                      if (mainWarm && typeof mainWarm.then === 'function') {
+                        tasks.push(withSoftTimeout(mainWarm, 450));
+                      }
+                    } catch (_err) {
+                    } finally {
+                      self._modelRoot.visible = prevVis;
+                    }
+                  }
+                  if (mirrors && typeof mirrors.compileForMirror === 'function') {
+                    tasks.push(mirrors.compileForMirror(sceneEl, self._modelRoot, { skipTextures: true }));
+                  }
+                  return Promise.all(tasks);
+                });
+              }
+
+              return warmPromise.then(function () {
+                if (isStale()) return;
+                if (hideUntilWarm && self._modelRoot) {
+                  self._modelRoot.visible = true;
+                }
+                self.el.emit('aw-avatar-loaded', {
+                  src,
+                  format: self._format,
+                  isFallback: false,
+                  boneCount: Object.keys(self._bones).length,
+                  fingerBoneCount: self._bind.fingerBoneCount || 0,
+                  springJointCount: self._springBones ? self._springBones.joints.length : 0,
+                  mtoonMaterialCount: self._mtoon ? self._mtoon.materials.length : 0,
+                  mtoonOutlineCount: self._mtoon ? self._mtoon.outlineMeshes.length : 0,
+                  expressionCount: self._expressions ? self._expressions.count : 0,
+                  lookAtType: self._expressions ? self._expressions.lookAtType : 'none',
+                  animationTrackCount: self._animationTrackCount,
+                  toggleCount: self._toggles.length,
+                  eyeHeight: self._bind.eyeHeight,
+                  scale: self._scale,
+                  gpuWarmed: true
+                }, true);
+              });
+            });
+          });
         },
 
         _activateRobot: function (src, isFallback, reason) {
@@ -7218,13 +8464,23 @@
           this.el.object3D.updateMatrixWorld(false);
           const avatarWorldPos = _v1.set(headPos.x, 0, headPos.z).applyMatrix4(this.el.object3D.matrixWorld);
           const rigWorldY = this.el.object3D.matrixWorld.elements[13];
+          const hadPrevRigPos = this._hasPrevRigPos;
           this._prevRigWorldPos.setFromMatrixPosition(this.el.object3D.matrixWorld);
           this._hasPrevRigPos = true;
 
-          if (!loco.hasPrev) {
+          if (!loco.hasPrev || !hadPrevRigPos) {
             loco.prevWorldPos.copy(avatarWorldPos);
             loco.prevRigY = rigWorldY;
             loco.groundY = rigWorldY;
+            loco.velWorldX = 0;
+            loco.velWorldZ = 0;
+            loco.velY = 0;
+            loco.walkBlend = 0;
+            loco.runBlend = 0;
+            loco.sprintBlend = 0;
+            loco.airborneBlend = 0;
+            loco.wasAirborne = false;
+            loco.stableAirTime = 0;
             loco.hasPrev = true;
           } else {
             const stepDx = avatarWorldPos.x - loco.prevWorldPos.x;
@@ -7243,8 +8499,8 @@
               let rawVx = stepDx / dt;
               let rawVz = stepDz / dt;
               const rawSpeed = Math.hypot(rawVx, rawVz);
-              if (rawSpeed > 6.0) {
-                const cap = 6.0 / rawSpeed;
+              if (rawSpeed > 9.5) {
+                const cap = 9.5 / rawSpeed;
                 rawVx *= cap;
                 rawVz *= cap;
               }
@@ -7382,29 +8638,91 @@
           ) * 0.5;
           const legLenBind = Math.max(0.55, Math.min(1.2, rawLegLen));
           const legLenWorld = legLenBind * scale;
-          const strideLenWorld = Math.max(
-            0.22 * scale,
-            Math.min(legLenWorld * 0.72, (0.18 + loco.horizSpeed * 0.22) * scale)
-          );
-          loco.halfStrideBind = Math.min(legLenBind * 0.44, (strideLenWorld * 0.55) * invScale);
-          loco.liftHeightBind = Math.min(0.115, 0.045 + Math.min(1, loco.horizSpeed / 2.2) * 0.065);
+          const vNorm = loco.horizSpeed / Math.max(0.45, scale);
+          const isMoving = this.data.walkCycle && loco.horizSpeed > 0.04 && loco.airborneBlend < 0.5 && !(hasFbtLeftFoot && hasFbtRightFoot);
+          const backBlend = loco.dirFwd < 0 ? smoothstep01(0, -0.35, loco.dirFwd) : 0;
 
-          const isWalking = this.data.walkCycle && loco.horizSpeed > 0.08 && loco.airborneBlend < 0.5 && !(hasFbtLeftFoot && hasFbtRightFoot);
-          const targetWalkBlend = isWalking ? Math.min(1, (loco.horizSpeed - 0.04) / 0.65) : 0;
-          const blendRate = isWalking ? 9 : 7;
+          let targetJog = isMoving ? smoothstep01(1.45, 3.15, vNorm) : 0;
+          let targetSprint = isMoving ? smoothstep01(3.15, 5.15, vNorm) : 0;
+          if (backBlend > 0) {
+            targetJog = Math.min(targetJog, 1 - 0.65 * backBlend);
+            targetSprint *= (1 - backBlend);
+          }
+
+          const gaitRate = 1 - Math.exp(-8 * dt);
+          loco.runBlend += (targetJog - loco.runBlend) * gaitRate;
+          loco.sprintBlend += (targetSprint - loco.sprintBlend) * gaitRate;
+          const rb = loco.runBlend;
+          const sb = loco.sprintBlend;
+
+          const desiredEyeY = headPos.y * invScale;
+          const maxCrouch = Math.max(0.15, this._bind.hipsY * 0.58);
+          const crouchDelta = Math.max(0, Math.min(maxCrouch, this._bind.eyeHeight - desiredEyeY));
+          const targetCrouch = smoothstep01(0.08, 0.32, crouchDelta);
+          loco.crouchWeight += (targetCrouch - loco.crouchWeight) * (1 - Math.exp(-10 * dt));
+
+          let cycleHz;
+          if (vNorm <= 1.55) {
+            cycleHz = Math.max(0.30, vNorm / 1.48);
+          } else if (vNorm <= 3.30) {
+            const u = (vNorm - 1.55) / (3.30 - 1.55);
+            cycleHz = (1.55 / 1.48) + u * (1.20 - (1.55 / 1.48));
+          } else if (vNorm <= 5.80) {
+            const u = (vNorm - 3.30) / (5.80 - 3.30);
+            cycleHz = 1.20 + u * (1.56 - 1.20);
+          } else {
+            cycleHz = Math.min(1.85, 1.56 + (vNorm - 5.80) * 0.14);
+          }
+          const effectiveCycleHz = cycleHz * (1 - loco.crouchWeight * 0.18);
+
+          const targetTurnMove = (!isMoving && this.data.walkCycle && loco.horizSpeed < 0.12 && loco.airborneBlend < 0.2 && !hasFbtFeet)
+            ? smoothstep01(0.35, 1.8, Math.abs(loco.bodyYawVel)) * 0.42
+            : 0;
+          loco.turnMoveBlend += (targetTurnMove - loco.turnMoveBlend) * (1 - Math.exp(-10 * dt));
+
+          loco.cadenceHz = isMoving ? effectiveCycleHz : (loco.turnMoveBlend > 0.02 ? 0.72 : 0);
+
+          const walkStepWorld = legLenWorld * Math.max(0.28, Math.min(1.05, 0.32 + vNorm * 0.34));
+          const halfStrideWalk = Math.max(legLenBind * 0.14, Math.min(legLenBind * 0.42, (walkStepWorld * 0.52) * invScale));
+          const halfStrideRun = legLenBind * (0.46 + 0.15 * sb);
+          loco.halfStrideBind = halfStrideWalk * (1 - rb) + halfStrideRun * rb;
+
+          const liftWalk = legLenBind * (0.042 + Math.min(1, vNorm / 2.2) * 0.062);
+          const liftRun = legLenBind * (0.22 + 0.12 * sb);
+          loco.liftHeightBind = liftWalk * (1 - rb) + liftRun * rb;
+
+          const targetMoveBlend = isMoving
+            ? Math.max(smoothstep01(0.05, 1.10, vNorm), smoothstep01(0.05, 0.65, vNorm) * 0.65)
+            : 0;
+          const targetWalkBlend = Math.max(targetMoveBlend, loco.turnMoveBlend);
+          const blendRate = targetWalkBlend > loco.walkBlend ? 9 : 7;
           loco.walkBlend += (targetWalkBlend - loco.walkBlend) * (1 - Math.exp(-blendRate * dt));
 
-          if (isWalking) {
-            const cycleDist = Math.max(0.35 * scale, strideLenWorld * 2);
-            const phaseAdvance = ((loco.horizSpeed * dt) / cycleDist) * Math.PI * 2;
-            loco.walkPhase = (loco.walkPhase + phaseAdvance) % (Math.PI * 2);
-          } else if (loco.walkBlend > 0.005 && loco.airborneBlend < 0.5) {
-            const gL = evaluateGaitPhase(loco.walkPhase);
-            const gR = evaluateGaitPhase(loco.walkPhase + Math.PI);
-            if (gL.lift > 0.05 || gR.lift > 0.05) {
-              loco.walkPhase = (loco.walkPhase + dt * 3.4) % (Math.PI * 2);
+          const idleClock = this.data.idleAnimation ? 1 : 0;
+          loco.idlePhase01 = (loco.idlePhase01 + (dt / 2.5) * idleClock) % 1;
+          loco.crouchIdlePhase01 = (loco.crouchIdlePhase01 + (dt / 2.933) * idleClock) % 1;
+          loco.jumpPhase01 = (loco.jumpPhase01 + (dt / 2.5)) % 1;
+
+          const twoPi = Math.PI * 2;
+          if (isMoving) {
+            const phaseDir = loco.dirFwd < -0.30 ? -1 : 1;
+            const phaseAdvance = phaseDir * effectiveCycleHz * dt * twoPi;
+            loco.walkPhase = (((loco.walkPhase + phaseAdvance) % twoPi) + twoPi) % twoPi;
+          } else if (loco.turnMoveBlend > 0.02) {
+            const turnDir = loco.bodyYawVel >= 0 ? 1 : -1;
+            const turnAdvance = turnDir * 0.72 * dt * twoPi;
+            loco.walkPhase = (((loco.walkPhase + turnAdvance) % twoPi) + twoPi) % twoPi;
+          }
+
+          let targetLegYaw = 0;
+          if (isMoving && Math.abs(loco.dirRight) > 0.10) {
+            if (loco.dirFwd < -0.30) {
+              targetLegYaw = Math.max(-0.55, Math.min(0.55, Math.atan2(loco.vRight, Math.max(0.01, -loco.vFwd))));
+            } else {
+              targetLegYaw = Math.max(-0.78, Math.min(0.78, -Math.atan2(loco.vRight, Math.max(0.01, loco.vFwd))));
             }
           }
+          loco.legYawOffset += (targetLegYaw - loco.legYawOffset) * (1 - Math.exp(-9 * dt));
 
           if (loco.stepTimer > 0) {
             loco.stepTimer = Math.max(0, loco.stepTimer - dt);
@@ -7413,7 +8731,7 @@
               loco.stepStrength = 0;
             }
           }
-          if (!isWalking && loco.horizSpeed < 0.12 && loco.airborneBlend < 0.2 && this.data.walkCycle && !hasFbtFeet) {
+          if (!isMoving && loco.horizSpeed < 0.12 && loco.airborneBlend < 0.2 && this.data.walkCycle && !hasFbtFeet) {
             loco.turnAccum = loco.turnAccum * Math.exp(-1.5 * dt) + yawDelta;
             if (loco.stepTimer <= 0 && (Math.abs(loco.turnAccum) > 0.28 || Math.abs(loco.bodyYawVel) > 0.65 || Math.abs(relYaw) > 0.44)) {
               const turnSign = Math.abs(loco.bodyYawVel) > 0.1 ? (loco.bodyYawVel > 0 ? 1 : -1) : (relYaw >= 0 ? 1 : -1);
@@ -7470,26 +8788,72 @@
             return out.copy(rigPos).sub(this._wrapper.position).applyQuaternion(invBodyYawQuat).multiplyScalar(invScale);
           };
 
-          const desiredEyeY = headPos.y * invScale;
-          const maxCrouch = Math.max(0.15, this._bind.hipsY * 0.58);
-          const crouchDelta = Math.max(0, Math.min(maxCrouch, this._bind.eyeHeight - desiredEyeY));
-
           const breath = this.data.idleAnimation ? Math.sin(this._idleTime * 1.75) : 0;
-          const idleDriftX = this.data.idleAnimation ? Math.sin(this._idleTime * 0.55) * 0.008 * (1 - loco.walkBlend) : 0;
 
-          const stepU = loco.stepTimer > 0 ? (1 - loco.stepTimer / loco.stepDuration) : 0;
-          const stepArc = loco.stepTimer > 0 ? Math.sin(stepU * Math.PI) * loco.stepStrength : 0;
-          const stepHipShiftX = loco.stepSide !== 0 ? -loco.stepSide * 0.015 * stepArc : 0;
+          const mocapTable = getMocapLocomotionTable();
+          const moveBlend = loco.walkBlend;
+          const locoPhase01 = (((loco.walkPhase / twoPi) % 1) + 1) % 1;
+          const airBlend = (!this.data.walkCycle || hasFbtFeet) ? 0 : loco.airborneBlend;
 
-          const pelvisShiftX = -Math.sin(loco.walkPhase) * 0.028 * loco.walkBlend * (0.4 + 0.6 * Math.abs(loco.dirFwd)) + stepHipShiftX + idleDriftX;
-          const walkBob = -Math.cos(2 * loco.walkPhase) * 0.020 * loco.walkBlend;
-          const contrapposto = Math.cos(loco.walkPhase) * loco.walkBlend * loco.dirFwd;
-          const speedLean = -Math.max(-0.04, Math.min(0.10, loco.vFwd * 0.045)) * loco.walkBlend;
+          if (mocapTable) {
+            if (moveBlend < 0.9999) {
+              sampleMocapClip(mocapTable, MOCAP_CLIPS.idle, loco.idlePhase01, _mpHipsA, _mpQuatsA);
+            }
+            if (moveBlend > 0.0001) {
+              if (rb >= 0.9999) {
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.jog, locoPhase01, _mpHipsB, _mpQuatsB);
+              } else if (rb > 0.0001) {
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.walk, locoPhase01, _mpHipsB, _mpQuatsB);
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.jog, locoPhase01, _mpHipsTmp, _mpQuatsTmp);
+                blendMocapPoses(_mpHipsB, _mpQuatsB, _mpHipsTmp, _mpQuatsTmp, rb, _mpHipsB, _mpQuatsB);
+              } else {
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.walk, locoPhase01, _mpHipsB, _mpQuatsB);
+              }
+              if (sb > 0.0001) {
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.sprint, locoPhase01, _mpHipsTmp, _mpQuatsTmp);
+                blendMocapPoses(_mpHipsB, _mpQuatsB, _mpHipsTmp, _mpQuatsTmp, sb, _mpHipsB, _mpQuatsB);
+              }
+            }
+            blendMocapPoses(_mpHipsA, _mpQuatsA, _mpHipsB, _mpQuatsB, moveBlend, _mpHipsStand, _mpQuatsStand);
+
+            if (loco.crouchWeight > 0.0001) {
+              sampleMocapClip(mocapTable, MOCAP_CLIPS.crouchIdle, loco.crouchIdlePhase01, _mpHipsA, _mpQuatsA);
+              if (moveBlend > 0.0001) {
+                sampleMocapClip(mocapTable, MOCAP_CLIPS.crouchWalk, locoPhase01, _mpHipsB, _mpQuatsB);
+                blendMocapPoses(_mpHipsA, _mpQuatsA, _mpHipsB, _mpQuatsB, moveBlend, _mpHipsCrouch, _mpQuatsCrouch);
+              } else {
+                copyMocapPose(_mpHipsA, _mpQuatsA, _mpHipsCrouch, _mpQuatsCrouch);
+              }
+              blendMocapPoses(_mpHipsStand, _mpQuatsStand, _mpHipsCrouch, _mpQuatsCrouch, loco.crouchWeight, _mpHipsGrounded, _mpQuatsGrounded);
+            } else {
+              copyMocapPose(_mpHipsStand, _mpQuatsStand, _mpHipsGrounded, _mpQuatsGrounded);
+            }
+
+            if (airBlend > 0.0001) {
+              sampleMocapClip(mocapTable, MOCAP_CLIPS.jump, loco.jumpPhase01, _mpHipsJump, _mpQuatsJump);
+              blendMocapPoses(_mpHipsGrounded, _mpQuatsGrounded, _mpHipsJump, _mpQuatsJump, airBlend, _mpHipsFinal, _mpQuatsFinal);
+            } else {
+              copyMocapPose(_mpHipsGrounded, _mpQuatsGrounded, _mpHipsFinal, _mpQuatsFinal);
+            }
+
+            accumulateMocapWorldQuats(_mpQuatsFinal, _mpWorldQ);
+
+            const legYaw = loco.legYawOffset;
+            if (Math.abs(legYaw) > 1e-4) {
+              premultiplyYawWorldQ(_mpWorldQ, 0, legYaw);
+              premultiplyYawWorldQ(_mpWorldQ, 1, legYaw * 0.45);
+              premultiplyYawWorldQ(_mpWorldQ, 2, legYaw * 0.15);
+              for (let li = 14; li < 22; li++) {
+                premultiplyYawWorldQ(_mpWorldQ, li, legYaw);
+              }
+            }
+          }
 
           const hipsInfo = this._bind.rest.hips;
           const hipsWrapDelta = new THREE.Quaternion();
           const headWrapDelta = invBodyYawQuat.clone().multiply(headQuat).normalize();
           const chestDelta = new THREE.Quaternion();
+          const targetHipsWrapper = new THREE.Vector3();
 
           if (hipsInfo) {
             if (hasFbtHips) {
@@ -7503,25 +8867,77 @@
               hipsWrapDelta.copy(invBodyYawQuat).multiply(fb.hips.quat).normalize();
               this._setBoneWorldDelta('hips', hipsWrapDelta);
               hipsInfo.bone.updateMatrixWorld(true);
-            } else {
-              const airHipLift = loco.airborneBlend * 0.03;
-              const hipsWorldY = this._bind.hipsY - crouchDelta + walkBob - loco.landingBounce + airHipLift;
-              const targetHipsWrapper = new THREE.Vector3(
-                hipsInfo.worldPos.x + pelvisShiftX,
+            } else if (mocapTable) {
+              const legYaw = loco.legYawOffset;
+              const cosY = Math.cos(legYaw);
+              const sinY = Math.sin(legYaw);
+              const hdx = _mpHipsFinal[0] * this._bind.hipsY;
+              const hdy = _mpHipsFinal[1] * this._bind.hipsY;
+              const hdz = _mpHipsFinal[2] * this._bind.hipsY;
+              const rotHdx = hdx * cosY + hdz * sinY;
+              const rotHdz = -hdx * sinY + hdz * cosY;
+              const extraCrouch = Math.max(0, crouchDelta * (1 - loco.crouchWeight), crouchDelta - 0.44 * this._bind.hipsY);
+              const hipsWorldY = Math.max(0.08, this._bind.hipsY + hdy - extraCrouch - loco.landingBounce);
+              targetHipsWrapper.set(
+                hipsInfo.worldPos.x + rotHdx,
                 hipsWorldY,
-                hipsInfo.worldPos.z + crouchDelta * 0.12 - loco.walkBlend * loco.dirFwd * 0.018
+                hipsInfo.worldPos.z + rotHdz
               );
               hipsInfo.bone.parent.updateMatrixWorld(false);
               const wPos = targetHipsWrapper.clone().applyMatrix4(this._wrapper.matrixWorld);
               hipsInfo.bone.parent.worldToLocal(wPos);
               hipsInfo.bone.position.copy(wPos);
 
-              const hipsPitch = -crouchDelta * 0.35 + speedLean * 0.55 - loco.landingBounce * 1.4;
-              const hipsYaw = -contrapposto * 0.07;
-              const hipsRoll = -Math.sin(loco.walkPhase) * 0.032 * loco.walkBlend - loco.stepSide * 0.014 * stepArc;
-              hipsWrapDelta.setFromEuler(new THREE.Euler(hipsPitch, hipsYaw, hipsRoll, 'YXZ'));
+              readWorldQ(_mpWorldQ, 0, hipsWrapDelta);
               this._setBoneWorldDelta('hips', hipsWrapDelta);
               hipsInfo.bone.updateMatrixWorld(true);
+            }
+          }
+
+          const tmpMocapQ = new THREE.Quaternion();
+          if (mocapTable && !hasFbtHips) {
+            if (!hasFbtLeftFoot) {
+              for (let bi = 14; bi <= 17; bi++) {
+                const bKey = MOCAP_BONES[bi];
+                if (this._bind.rest[bKey]) {
+                  readWorldQ(_mpWorldQ, bi, tmpMocapQ);
+                  this._setBoneWorldDelta(bKey, tmpMocapQ);
+                  this._bind.rest[bKey].bone.updateMatrixWorld(true);
+                }
+              }
+            }
+            if (!hasFbtRightFoot) {
+              for (let bi = 18; bi <= 21; bi++) {
+                const bKey = MOCAP_BONES[bi];
+                if (this._bind.rest[bKey]) {
+                  readWorldQ(_mpWorldQ, bi, tmpMocapQ);
+                  this._setBoneWorldDelta(bKey, tmpMocapQ);
+                  this._bind.rest[bKey].bone.updateMatrixWorld(true);
+                }
+              }
+            }
+            if (!hasFbtFeet && hipsInfo && airBlend < 0.5) {
+              const footProbe = new THREE.Vector3();
+              const footKeys = ['leftFoot', 'rightFoot', 'leftToes', 'rightToes'];
+              let minFootErr = Infinity;
+              for (let fk = 0; fk < footKeys.length; fk++) {
+                const key = footKeys[fk];
+                const rInfo = this._bind.rest[key];
+                if (!rInfo) continue;
+                this._getBoneWrapperPos(key, footProbe);
+                const err = footProbe.y - rInfo.worldPos.y;
+                if (err < minFootErr) minFootErr = err;
+              }
+              if (Number.isFinite(minFootErr)) {
+                const flightAllow = Math.min(0.72, (rb * 0.55 + sb * 0.17) * moveBlend);
+                const yAdj = minFootErr < 0 ? -minFootErr : -minFootErr * (1 - flightAllow);
+                targetHipsWrapper.y = Math.max(0.08, targetHipsWrapper.y + yAdj);
+                hipsInfo.bone.parent.updateMatrixWorld(false);
+                const wPos = targetHipsWrapper.clone().applyMatrix4(this._wrapper.matrixWorld);
+                hipsInfo.bone.parent.worldToLocal(wPos);
+                hipsInfo.bone.position.copy(wPos);
+                hipsInfo.bone.updateMatrixWorld(true);
+              }
             }
           }
 
@@ -7575,65 +8991,112 @@
               this._setBoneWorldDelta('head', headWrapDelta);
               this._bind.rest.head.bone.updateMatrixWorld(true);
             }
-          } else {
-            const spineChain = [];
-            if (this._bind.rest.spine) spineChain.push({ key: 'spine', wY: 0.16, wR: 0.10, breath: 0.008, counter: 0.35, lean: 0.45 });
-            if (this._bind.rest.chest) spineChain.push({ key: 'chest', wY: 0.22, wR: 0.14, breath: 0.012, counter: 0.75, lean: 0.75 });
-            if (this._bind.rest.upperChest) spineChain.push({ key: 'upperChest', wY: 0.18, wR: 0.12, breath: 0.006, counter: 1.0, lean: 0.85 });
-            if (this._bind.rest.neck) spineChain.push({ key: 'neck', wY: 0.24, wR: 0.30, breath: 0, counter: 0.25, lean: 0.25 });
+          } else if (mocapTable) {
+            const hasUpperChest = Boolean(this._bind.rest.upperChest);
+            const hasChest = Boolean(this._bind.rest.chest);
+            const lookQ = new THREE.Quaternion();
+            const segQ = new THREE.Quaternion();
+            chestDelta.copy(hipsWrapDelta);
 
-            let accYaw = 0;
-            let accRoll = 0;
-            for (let sc = 0; sc < spineChain.length; sc++) {
-              const seg = spineChain[sc];
-              accYaw += relYaw * seg.wY;
-              accRoll += headRoll * seg.wR;
-              const counterYaw = contrapposto * 0.06 * seg.counter;
-              const bPitch = (seg.key === 'neck' ? headPitch * 0.35 : 0) +
-                breath * seg.breath -
-                crouchDelta * 0.12 +
-                speedLean * seg.lean -
-                loco.landingBounce * 0.7;
-              const segDelta = new THREE.Quaternion().setFromEuler(
-                new THREE.Euler(bPitch, accYaw + counterYaw, accRoll, 'YXZ')
-              );
-              this._setBoneWorldDelta(seg.key, segDelta);
-              this._bind.rest[seg.key].bone.updateMatrixWorld(true);
-              if (seg.key === 'chest' || seg.key === 'upperChest' || seg.key === 'spine') {
-                chestDelta.copy(segDelta);
-              }
+            if (this._bind.rest.spine) {
+              const srcIdx = (!hasChest && !hasUpperChest) ? 3 : 1;
+              const yawShare = (!hasChest && !hasUpperChest) ? 0.44 : 0.14;
+              const rollShare = (!hasChest && !hasUpperChest) ? 0.20 : 0.06;
+              lookQ.setFromEuler(new THREE.Euler(0, relYaw * yawShare, headRoll * rollShare, 'YXZ'));
+              readWorldQ(_mpWorldQ, srcIdx, segQ).premultiply(lookQ).normalize();
+              this._setBoneWorldDelta('spine', segQ);
+              this._bind.rest.spine.bone.updateMatrixWorld(true);
+              chestDelta.copy(segQ);
             }
-
+            if (hasChest) {
+              const srcIdx = hasUpperChest ? 2 : 3;
+              const yawShare = hasUpperChest ? 0.30 : 0.44;
+              const rollShare = hasUpperChest ? 0.14 : 0.20;
+              lookQ.setFromEuler(new THREE.Euler(0, relYaw * yawShare, headRoll * rollShare, 'YXZ'));
+              readWorldQ(_mpWorldQ, srcIdx, segQ).premultiply(lookQ).normalize();
+              this._setBoneWorldDelta('chest', segQ);
+              this._bind.rest.chest.bone.updateMatrixWorld(true);
+              chestDelta.copy(segQ);
+            }
+            if (hasUpperChest) {
+              lookQ.setFromEuler(new THREE.Euler(0, relYaw * 0.44, headRoll * 0.20, 'YXZ'));
+              readWorldQ(_mpWorldQ, 3, segQ).premultiply(lookQ).normalize();
+              this._setBoneWorldDelta('upperChest', segQ);
+              this._bind.rest.upperChest.bone.updateMatrixWorld(true);
+              chestDelta.copy(segQ);
+            }
+            const mocapHeadGoal = inVR
+              ? headWrapDelta
+              : new THREE.Quaternion().setFromEuler(new THREE.Euler(headPitch, relYaw, headRoll, 'YXZ'));
+            if (this._bind.rest.neck) {
+              segQ.copy(chestDelta).slerp(mocapHeadGoal, 0.55);
+              this._setBoneWorldDelta('neck', segQ);
+              this._bind.rest.neck.bone.updateMatrixWorld(true);
+            }
             if (this._bind.rest.head) {
-              const headDelta = new THREE.Quaternion().setFromEuler(
-                new THREE.Euler(headPitch, relYaw, headRoll, 'YXZ')
-              );
-              this._setBoneWorldDelta('head', headDelta);
+              this._setBoneWorldDelta('head', mocapHeadGoal);
               this._bind.rest.head.bone.updateMatrixWorld(true);
             }
-          }
-
-          if (this._bind.rest.leftShoulder) {
-            this._setBoneWorldDelta('leftShoulder', chestDelta);
-            this._bind.rest.leftShoulder.bone.updateMatrixWorld(true);
-          }
-          if (this._bind.rest.rightShoulder) {
-            this._setBoneWorldDelta('rightShoulder', chestDelta);
-            this._bind.rest.rightShoulder.bone.updateMatrixWorld(true);
           }
 
           const chestFwd = _fwdAxis.clone().applyQuaternion(chestDelta).normalize();
           const chestRight = _rightAxis.clone().applyQuaternion(chestDelta).normalize();
           const chestUp = _upAxis.clone().applyQuaternion(chestDelta).normalize();
 
-          this._updateArm('left', -1, this._leftEl, chestFwd, chestRight, chestUp, breath, dt, fb, rigToWrapperPos);
-          this._updateArm('right', 1, this._rightEl, chestFwd, chestRight, chestUp, breath, dt, fb, rigToWrapperPos);
+          const mocapUpperChestInv = new THREE.Quaternion();
+          const torsoCarryQ = new THREE.Quaternion();
+          if (mocapTable) {
+            readWorldQ(_mpWorldQ, 3, mocapUpperChestInv).invert();
+            torsoCarryQ.copy(chestDelta).multiply(mocapUpperChestInv).normalize();
+          }
+
+          const armCtrlPos = new THREE.Vector3();
+          const armCtrlQuat = new THREE.Quaternion();
+          const armSides = [
+            { name: 'left', sign: -1, el: this._leftEl, startIdx: 6, blendProp: '_leftTrackBlend', trackProp: '_trackedLeft' },
+            { name: 'right', sign: 1, el: this._rightEl, startIdx: 10, blendProp: '_rightTrackBlend', trackProp: '_trackedRight' }
+          ];
+          for (let as = 0; as < armSides.length; as++) {
+            const side = armSides[as];
+            const hasCtrl = this._getLocalPose(side.el, armCtrlPos, armCtrlQuat);
+            const isTracked = hasCtrl && this._isControllerTracked(side.el, armCtrlPos);
+            const hasFbtElbow = Boolean(fb && fb[side.name + 'Elbow']);
+            const useIk = !mocapTable || isTracked || hasFbtElbow || this[side.blendProp] > 0.01;
+            const shoulderKey = side.name + 'Shoulder';
+            if (useIk) {
+              if (this._bind.rest[shoulderKey]) {
+                this._setBoneWorldDelta(shoulderKey, chestDelta);
+                this._bind.rest[shoulderKey].bone.updateMatrixWorld(true);
+              }
+              this._updateArm(side.name, side.sign, side.el, chestFwd, chestRight, chestUp, breath, dt, fb, rigToWrapperPos);
+            } else {
+              this[side.trackProp] = false;
+              this[side.blendProp] = 0;
+              const droopComp = this._bind.armDroopComp && this._bind.armDroopComp[side.name];
+              for (let ab = 0; ab < 4; ab++) {
+                const idx = side.startIdx + ab;
+                const bKey = MOCAP_BONES[idx];
+                if (!this._bind.rest[bKey]) continue;
+                readWorldQ(_mpWorldQ, idx, tmpMocapQ).premultiply(torsoCarryQ);
+                if (ab > 0 && droopComp) {
+                  tmpMocapQ.multiply(droopComp);
+                }
+                tmpMocapQ.normalize();
+                this._setBoneWorldDelta(bKey, tmpMocapQ);
+                this._bind.rest[bKey].bone.updateMatrixWorld(true);
+              }
+            }
+          }
 
           this._updateFingers('left', this._leftEl, dt);
           this._updateFingers('right', this._rightEl, dt);
 
-          this._updateLeg('left', -1, hipsWrapDelta, fb, rigToWrapperPos, invBodyYawQuat);
-          this._updateLeg('right', 1, hipsWrapDelta, fb, rigToWrapperPos, invBodyYawQuat);
+          if (!mocapTable || hasFbtHips || hasFbtLeftFoot) {
+            this._updateLeg('left', -1, hipsWrapDelta, fb, rigToWrapperPos, invBodyYawQuat);
+          }
+          if (!mocapTable || hasFbtHips || hasFbtRightFoot) {
+            this._updateLeg('right', 1, hipsWrapDelta, fb, rigToWrapperPos, invBodyYawQuat);
+          }
 
           if (this._animMixer) {
             this._animMixer.update(dt);
@@ -7711,18 +9174,50 @@
           const armLen = this._bind.segments[upperKey].len + this._bind.segments[lowerKey].len;
 
           const loco = this._loco;
-          const fwdScale = loco.dirFwd * Math.abs(loco.dirFwd);
-          const swingVal = Math.cos(loco.walkPhase) * sideSign * fwdScale * loco.walkBlend;
-          const fwdSwing = Math.max(0, swingVal);
-          const backSwing = Math.max(0, -swingVal);
-          const speedAmp = Math.min(1.25, 0.75 + loco.horizSpeed * 0.25);
-          const idleSway = this.data.idleAnimation ? Math.sin(this._idleTime * 1.1 + (sideSign < 0 ? 0 : 1.2)) * 0.012 * (1 - loco.walkBlend) : 0;
+          const upperLen = this._bind.segments[upperKey].len;
+          const lowerLen = this._bind.segments[lowerKey].len;
+          const wb = loco.walkBlend;
+          const rb = loco.runBlend || 0;
+          const sb = loco.sprintBlend || 0;
+          const scaleSafe = Math.max(0.45, this._scale || 1);
+          const vNormArm = loco.horizSpeed / scaleSafe;
+          const dirScale = loco.dirFwd >= 0 ? Math.min(1, loco.dirFwd * 1.15) : loco.dirFwd * 0.5;
+          const swingWave = Math.cos(loco.walkPhase) * sideSign * dirScale * wb;
+          const fwdSwing = Math.max(0, swingWave);
+          const backSwing = Math.max(0, -swingWave);
+          const idleSway = this.data.idleAnimation ? Math.sin(this._idleTime * 1.1 + (sideSign < 0 ? 0 : 1.2)) * 0.010 * (1 - wb) : 0;
 
-          const airLift = loco.airborneBlend * 0.09;
-          const airOut = loco.airborneBlend * 0.08;
-          const lateralOffset = sideSign * (0.068 + breath * 0.005 + airOut - fwdSwing * 0.028);
-          const verticalReach = -(armLen * (0.955 - fwdSwing * 0.045 * speedAmp - backSwing * 0.01)) + airLift + loco.walkBlend * 0.012;
-          const forwardReach = 0.055 + swingVal * 0.19 * speedAmp + idleSway;
+          const walkFwdAmp = 0.14 + Math.min(0.18, vNormArm * 0.09);
+          const walkBackAmp = 0.18 + Math.min(0.24, vNormArm * 0.11);
+          const runFwdAmp = 0.30 + sb * 0.14;
+          const runBackAmp = 0.54 + sb * 0.22;
+          const fwdAmp = walkFwdAmp * (1 - rb) + runFwdAmp * rb;
+          const backAmp = walkBackAmp * (1 - rb) + runBackAmp * rb;
+          const shoulderPitch = (fwdSwing * fwdAmp - backSwing * backAmp) - rb * (0.16 + sb * 0.08) * wb;
+
+          const idleBend = 0.18;
+          const walkBend = 0.20 + fwdSwing * (0.24 + Math.min(0.12, vNormArm * 0.05)) + backSwing * 0.06;
+          const runBend = 1.18 + sb * 0.26 + fwdSwing * 0.20 - backSwing * 0.18;
+          const activeBend = walkBend * (1 - rb) + runBend * rb;
+          const elbowBend = idleBend * (1 - wb) + activeBend * wb;
+
+          const forePitch = shoulderPitch + elbowBend;
+          const upperFwd = Math.sin(shoulderPitch) * upperLen;
+          const upperDown = Math.cos(shoulderPitch) * upperLen;
+          const foreFwd = Math.sin(forePitch) * lowerLen;
+          const foreDown = Math.cos(forePitch) * lowerLen;
+
+          const airLift = loco.airborneBlend * 0.11;
+          const airOut = loco.airborneBlend * 0.07;
+          const armScale = armLen / 0.56;
+          const baseClearance = (0.068 - rb * 0.010) * armScale;
+          const inwardCross = fwdSwing * (0.018 + rb * 0.034 + sb * 0.012) * armScale;
+          const backClear = backSwing * (0.012 + rb * 0.014) * armScale;
+          const minLat = (0.028 + (1 - rb) * 0.018) * armScale;
+          const lateralMag = Math.max(minLat, baseClearance + breath * 0.004 + airOut + backClear - inwardCross);
+          const lateralOffset = sideSign * lateralMag;
+          const verticalReach = -(upperDown + foreDown) + airLift;
+          const forwardReach = upperFwd + foreFwd + 0.018 * (1 - wb) + idleSway;
 
           const idleTarget = shoulderPos.clone()
             .addScaledVector(chestRight, lateralOffset)
@@ -7737,7 +9232,19 @@
             handTarget.lerpVectors(idleTarget, trackedWrapper, Math.max(trackBlend, 0.85));
           }
 
-          let pole = computeNaturalElbowPole(sideSign, shoulderPos, handTarget, chestFwd, chestRight, chestUp);
+          let pole;
+          if (!isTracked || trackBlend < 0.05) {
+            const backW = 0.82 + rb * 0.58;
+            const outW = 0.44 - rb * 0.16 + loco.airborneBlend * 0.22;
+            const downW = 0.38 - rb * 0.18;
+            const px = -chestFwd.x * backW + chestRight.x * (sideSign * outW) - chestUp.x * downW;
+            const py = -chestFwd.y * backW + chestRight.y * (sideSign * outW) - chestUp.y * downW;
+            const pz = -chestFwd.z * backW + chestRight.z * (sideSign * outW) - chestUp.z * downW;
+            const pLen = Math.hypot(px, py, pz) || 1;
+            pole = { x: px / pLen, y: py / pLen, z: pz / pLen };
+          } else {
+            pole = computeNaturalElbowPole(sideSign, shoulderPos, handTarget, chestFwd, chestRight, chestUp);
+          }
           const elbowTracker = fb && fb[sideName + 'Elbow'];
           if (elbowTracker && rigToWrapperPos) {
             const elbowWrap = rigToWrapperPos(elbowTracker.pos, new THREE.Vector3());
@@ -7877,6 +9384,14 @@
               source = 'gamepad';
             }
           }
+          if (source === 'gesture' && st.gesture === 'neutral' && this._loco && this._loco.runBlend > 0.02) {
+            const rc = this._loco.runBlend * (0.42 + (this._loco.sprintBlend || 0) * 0.22) * this._loco.walkBlend;
+            desired.thumb = Math.max(desired.thumb, rc * 0.65);
+            desired.index = Math.max(desired.index, rc * 0.88);
+            desired.middle = Math.max(desired.middle, rc);
+            desired.ring = Math.max(desired.ring, rc);
+            desired.little = Math.max(desired.little, rc);
+          }
           st.source = source;
 
           const alpha = 1 - Math.exp(-16 * dt);
@@ -7977,19 +9492,23 @@
           }
 
           const loco = this._loco;
+          const rb = loco.runBlend || 0;
           const phase = loco.walkPhase + (sideSign < 0 ? 0 : Math.PI);
-          const gait = evaluateGaitPhase(phase);
+          const gait = evaluateGaitPhase(phase, rb);
 
+          const trackNarrow = 1 - loco.walkBlend * (0.36 + rb * 0.24) * Math.abs(loco.dirFwd);
+          const activeStanceX = stanceX * Math.max(0.36, trackNarrow);
           const lateralDamp = 0.72;
           const strideDist = gait.stridePos * loco.halfStrideBind * loco.walkBlend;
-          let targetX = sideSign * stanceX + loco.dirRight * strideDist * lateralDamp;
-          let targetZ = footRestZ - loco.dirFwd * strideDist;
+          const rearKickPull = gait.rearKick * loco.halfStrideBind * 0.22 * loco.walkBlend;
+          let targetX = sideSign * activeStanceX + loco.dirRight * strideDist * lateralDamp;
+          let targetZ = footRestZ - loco.dirFwd * (strideDist - rearKickPull);
           let targetY = footRestY + gait.lift * loco.liftHeightBind * loco.walkBlend;
 
           if (sideSign < 0) {
-            targetX = Math.min(-0.03, targetX);
+            targetX = Math.min(-0.028, targetX);
           } else {
-            targetX = Math.max(0.03, targetX);
+            targetX = Math.max(0.028, targetX);
           }
 
           let stepAnkleOffset = 0;
@@ -8102,7 +9621,12 @@
         all: new Set(),
         blur,
         scratch: new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, type: rtType }),
+        warmTarget: new THREE.WebGLRenderTarget(16, 16, { depthBuffer: true, type: rtType }),
+        warmCam: new THREE.PerspectiveCamera(45, 1, 0.1, 20),
         liveTargets: [],
+        frameCounter: 0,
+        lastBackdropFrame: -10,
+        lastGpuWarmFrame: -10,
         rtType,
         camera: new THREE.PerspectiveCamera(),
         frustum: new THREE.Frustum(),
@@ -8143,6 +9667,9 @@
           tBackdrop: { value: null },
           uBackdropReady: { value: false },
           uLiveMix: { value: 0 },
+          uLoading: { value: 0 },
+          uTime: { value: 0 },
+          uAccent: { value: new THREE.Color(owner.data.accentColor || '#5eead4') },
           uTint: { value: new THREE.Color(owner.data.tint) },
           uTextureMatrix: { value: owner._textureMatrix }
         },
@@ -8160,6 +9687,9 @@
           uniform sampler2D tBackdrop;
           uniform bool uBackdropReady;
           uniform float uLiveMix;
+          uniform float uLoading;
+          uniform float uTime;
+          uniform vec3 uAccent;
           uniform vec3 uTint;
           varying vec4 vUv;
           varying vec2 vPlaneUv;
@@ -8167,7 +9697,18 @@
             vec3 base = vec3(.12, .16, .21);
             if(uBackdropReady) base = mix(base, texture2D(tBackdrop, vPlaneUv).rgb, .87);
             if(uLiveMix > 0. && vUv.w > .0001) base = mix(base, texture2DProj(tDiffuse, vUv).rgb, uLiveMix);
-            gl_FragColor = vec4(base * uTint, 1.);
+            vec3 col = base * uTint;
+            if (uLoading > 0.005) {
+              vec2 p = (vPlaneUv - vec2(0.5, 0.52)) * vec2(1.0, 1.48);
+              float d = length(p);
+              float track = smoothstep(0.015, 0.004, abs(d - 0.11));
+              float ang = atan(p.y, p.x);
+              float spin = fract((ang - uTime * 3.1) / 6.2831853);
+              float arc = smoothstep(0.28, 0.96, spin) * smoothstep(0.017, 0.004, abs(d - 0.11));
+              float halo = exp(-abs(d - 0.11) * 26.0) * 0.22;
+              col += uAccent * (track * 0.16 + arc * 0.88 + halo) * uLoading * (1.0 - uLiveMix * 0.85);
+            }
+            gl_FragColor = vec4(col, 1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`
@@ -8196,6 +9737,7 @@
         }
         state.liveTargets.length = 0;
         state.scratch.dispose();
+        if (state.warmTarget) state.warmTarget.dispose();
         state.blur.material.dispose();
         state.blur.geometry.dispose();
         mirrorScenes.delete(owner.el.sceneEl);
@@ -8375,9 +9917,12 @@
         owner._live = true;
         owner._liveRank = mirrors + stands - 1;
       }
+      state.frameCounter = (state.frameCounter || 0) + 1;
       const step = Math.min(1, (delta || 16) / 180);
+      const sec = (time || 0) * 0.001;
       for (const owner of state.all) {
         const uniforms = owner._mirrorMesh.material.uniforms;
+        if (uniforms.uTime) uniforms.uTime.value = sec;
         const mix = uniforms.uLiveMix;
         if (owner._live) {
           owner._lastLiveTime = time;
@@ -8388,7 +9933,20 @@
           mix.value = 0;
         }
       }
-      if (capture && !first) captureBackdrop(capture);
+      const warmedRecently = state.frameCounter - (state.lastGpuWarmFrame || -10) <= 1;
+      if (capture && !first && !warmedRecently && (state.frameCounter - (state.lastBackdropFrame || -10) >= 2)) {
+        state.lastBackdropFrame = state.frameCounter;
+        captureBackdrop(capture);
+      } else if (!first && !warmedRecently && state.liveTargets.length < Math.min(4, budget.maxLiveTotal || 1)) {
+        const drawSz = scene.renderer.getDrawingBufferSize(new THREE.Vector2());
+        const side = Math.max(256, Math.min(budget.maxResolution || 1024, 1024));
+        if (drawSz.x > 0 && drawSz.y > 0) {
+          const ratio = Math.min(1, side / Math.max(drawSz.x, drawSz.y));
+          const pw = Math.max(1, Math.round(drawSz.x * ratio));
+          const ph = Math.max(1, Math.round(drawSz.y * ratio));
+          acquireLiveTarget(state, state.liveTargets.length, pw, ph);
+        }
+      }
     }
 
     function recaptureBackdrop() {
@@ -8639,20 +10197,26 @@
       return found;
     }
 
-    function warmObjectTextures(renderer, object3D) {
+    function warmObjectTextures(renderer, object3D, budgetMs) {
       if (!renderer || typeof renderer.initTexture !== 'function' || !object3D) {
         return Promise.resolve();
       }
       const list = collectObjectTextures(object3D);
       if (list.length === 0) return Promise.resolve();
+      const limitMs = Number.isFinite(budgetMs) && budgetMs > 0 ? budgetMs : 4.0;
       return new Promise(function (resolve) {
         let idx = 0;
         const step = function () {
-          const end = Math.min(list.length, idx + 2);
-          for (; idx < end; idx++) {
+          const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          let uploaded = 0;
+          while (idx < list.length) {
             try {
               renderer.initTexture(list[idx]);
             } catch (_err) {}
+            idx++;
+            uploaded++;
+            const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+            if (elapsed >= limitMs || uploaded >= 6) break;
           }
           if (idx >= list.length) {
             resolve();
@@ -8672,50 +10236,209 @@
       });
     }
 
-    function compileForMirror(sceneEl, object3D) {
-      const state = mirrorScenes.get(sceneEl);
+    function withSoftTimeout(promise, ms) {
+      if (!promise || typeof promise.then !== 'function') return Promise.resolve();
+      return new Promise(function (resolve) {
+        let settled = false;
+        const done = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(done, ms);
+        promise.then(done, done);
+      });
+    }
+
+    function enqueueMirrorGpuWarm(state, taskFn) {
+      const prev = state.gpuWarmTail || Promise.resolve();
+      const next = prev.then(taskFn, taskFn);
+      state.gpuWarmTail = next.catch(function () {});
+      return next;
+    }
+
+    function warmObjectGpuDrawIncremental(sceneEl, object3D, state) {
       const renderer = sceneEl && sceneEl.renderer;
-      const camera = sceneEl && sceneEl.camera;
-      if (!state || !renderer || !camera || !object3D) {
+      const rootScene = sceneEl && sceneEl.object3D;
+      if (!renderer || !rootScene || !object3D || !state || !state.warmTarget || !state.warmCam) {
         return Promise.resolve();
       }
-      const hasParallel = Boolean(
-        typeof renderer.compileAsync === 'function' &&
-        renderer.extensions &&
-        renderer.extensions.has('KHR_parallel_shader_compile')
-      );
-      let compilePromise = Promise.resolve();
-      if (hasParallel) {
+      const meshes = [];
+      object3D.traverse(function (o) {
+        if (o.isMesh && o.visible) meshes.push(o);
+      });
+      if (meshes.length === 0) return Promise.resolve();
+
+      let idx = 0;
+      const stepFrame = function () {
+        if (!sceneEl.isConnected || idx >= meshes.length) return Promise.resolve();
+        const ancestors = new Set();
+        const restoredVis = [];
+        let cur = object3D;
+        while (cur) {
+          ancestors.add(cur);
+          if (!cur.visible) {
+            restoredVis.push([cur, false]);
+            cur.visible = true;
+          }
+          cur = cur.parent;
+        }
+        const hiddenSiblings = [];
+        for (let i = 0; i < rootScene.children.length; i++) {
+          const ch = rootScene.children[i];
+          if (!ch || !ch.visible || ancestors.has(ch) || ch.isLight) continue;
+          let hasLight = false;
+          ch.traverse(function (n) { if (n.isLight) hasLight = true; });
+          if (hasLight) continue;
+          hiddenSiblings.push(ch);
+          ch.visible = false;
+        }
+        const savedMeshVis = new Array(meshes.length);
+        for (let m = 0; m < meshes.length; m++) {
+          savedMeshVis[m] = meshes[m].visible;
+          meshes[m].visible = false;
+        }
         const prevTarget = renderer.getRenderTarget();
         const prevXr = renderer.xr ? renderer.xr.enabled : false;
-        const prevLayers = camera.layers.mask;
+        const prevShadowAuto = renderer.shadowMap ? renderer.shadowMap.autoUpdate : false;
+        const prevAutoClear = renderer.autoClear;
+        const savedVp = new THREE.Vector4();
+        renderer.getCurrentViewport(savedVp);
         const gfxCtrl = typeof window !== 'undefined' && window.AWorldsGraphics && typeof window.AWorldsGraphics.getController === 'function'
           ? window.AWorldsGraphics.getController(sceneEl)
           : null;
+        setMirrorRendering(true);
+        if (gfxCtrl && typeof gfxCtrl.setParallaxSuspended === 'function') {
+          gfxCtrl.setParallaxSuspended(true);
+        }
+        const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        let elapsed = 0;
         try {
+          object3D.updateMatrixWorld(true);
+          const pos = new THREE.Vector3();
+          object3D.getWorldPosition(pos);
+          const wCam = state.warmCam;
+          wCam.position.set(pos.x, pos.y + 1.0, pos.z + 2.5);
+          wCam.lookAt(pos.x, pos.y + 1.0, pos.z);
+          wCam.layers.enable(0);
+          wCam.layers.enable(THIRD_PERSON_LAYER_DEFAULT);
+          wCam.updateMatrixWorld(true);
           if (renderer.xr) renderer.xr.enabled = false;
-          camera.layers.enable(0);
-          camera.layers.enable(THIRD_PERSON_LAYER_DEFAULT);
-          if (gfxCtrl && typeof gfxCtrl.setParallaxSuspended === 'function') {
-            gfxCtrl.setParallaxSuspended(true);
+          if (renderer.shadowMap) renderer.shadowMap.autoUpdate = false;
+          renderer.autoClear = true;
+          renderer.setRenderTarget(state.warmTarget);
+          while (idx < meshes.length) {
+            const mesh = meshes[idx++];
+            const prevFc = mesh.frustumCulled;
+            mesh.visible = true;
+            mesh.frustumCulled = false;
+            renderer.render(rootScene, wCam);
+            mesh.visible = false;
+            mesh.frustumCulled = prevFc;
+            elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart;
+            if (elapsed >= 3.5) break;
           }
-          renderer.setRenderTarget(state.scratch);
-          compilePromise = renderer.compileAsync(object3D, camera, sceneEl.object3D);
+          state.lastGpuWarmFrame = state.frameCounter || 0;
         } catch (_err) {
-          compilePromise = Promise.resolve();
+          idx = meshes.length;
         } finally {
           if (gfxCtrl && typeof gfxCtrl.setParallaxSuspended === 'function') {
             gfxCtrl.setParallaxSuspended(false);
           }
-          camera.layers.mask = prevLayers;
+          setMirrorRendering(false);
+          for (let m = 0; m < meshes.length; m++) meshes[m].visible = savedMeshVis[m];
+          for (let i = 0; i < hiddenSiblings.length; i++) hiddenSiblings[i].visible = true;
+          for (let i = restoredVis.length - 1; i >= 0; i--) restoredVis[i][0].visible = restoredVis[i][1];
+          renderer.autoClear = prevAutoClear;
+          if (renderer.shadowMap) renderer.shadowMap.autoUpdate = prevShadowAuto;
           if (renderer.xr) renderer.xr.enabled = prevXr;
           renderer.setRenderTarget(prevTarget);
+          renderer.state.viewport(savedVp);
         }
+        if (idx >= meshes.length) return Promise.resolve();
+        if (elapsed > 14) {
+          return nextAnimationFrame().then(nextAnimationFrame).then(stepFrame);
+        }
+        return nextAnimationFrame().then(stepFrame);
+      };
+
+      return nextAnimationFrame().then(stepFrame);
+    }
+
+    function compileForMirror(sceneEl, object3D, opts) {
+      const renderer = sceneEl && sceneEl.renderer;
+      const camera = sceneEl && sceneEl.camera;
+      if (!sceneEl || !renderer || !camera || !object3D) {
+        return Promise.resolve();
       }
-      const safeCompile = compilePromise && typeof compilePromise.catch === 'function'
-        ? compilePromise.catch(function () {})
-        : Promise.resolve();
-      return Promise.all([safeCompile, warmObjectTextures(renderer, object3D)]).then(function () {});
+      let state = mirrorScenes.get(sceneEl);
+      if (!state) {
+        state = createMirrorScene(sceneEl);
+        mirrorScenes.set(sceneEl, state);
+      }
+      const skipTextures = Boolean(opts && opts.skipTextures);
+      const texPromise = skipTextures ? Promise.resolve() : warmObjectTextures(renderer, object3D, 4.0);
+
+      return texPromise.then(function () {
+        if (!sceneEl.isConnected) return;
+        return enqueueMirrorGpuWarm(state, function () {
+          if (!sceneEl.isConnected) return;
+          const hasParallel = Boolean(
+            typeof renderer.compileAsync === 'function' &&
+            renderer.extensions &&
+            renderer.extensions.has('KHR_parallel_shader_compile')
+          );
+          let compilePromise = Promise.resolve();
+          if (hasParallel) {
+            const restoredVis = [];
+            let cur = object3D;
+            while (cur) {
+              if (!cur.visible) {
+                restoredVis.push([cur, false]);
+                cur.visible = true;
+              }
+              cur = cur.parent;
+            }
+            const prevTarget = renderer.getRenderTarget();
+            const prevXr = renderer.xr ? renderer.xr.enabled : false;
+            const prevShadowAuto = renderer.shadowMap ? renderer.shadowMap.autoUpdate : false;
+            const prevLayers = state.warmCam.layers.mask;
+            const gfxCtrl = typeof window !== 'undefined' && window.AWorldsGraphics && typeof window.AWorldsGraphics.getController === 'function'
+              ? window.AWorldsGraphics.getController(sceneEl)
+              : null;
+            setMirrorRendering(true);
+            try {
+              if (renderer.xr) renderer.xr.enabled = false;
+              if (renderer.shadowMap) renderer.shadowMap.autoUpdate = false;
+              state.warmCam.layers.enable(0);
+              state.warmCam.layers.enable(THIRD_PERSON_LAYER_DEFAULT);
+              if (gfxCtrl && typeof gfxCtrl.setParallaxSuspended === 'function') {
+                gfxCtrl.setParallaxSuspended(true);
+              }
+              renderer.setRenderTarget(state.warmTarget);
+              compilePromise = renderer.compileAsync(object3D, state.warmCam, sceneEl.object3D);
+            } catch (_err) {
+              compilePromise = Promise.resolve();
+            } finally {
+              if (gfxCtrl && typeof gfxCtrl.setParallaxSuspended === 'function') {
+                gfxCtrl.setParallaxSuspended(false);
+              }
+              setMirrorRendering(false);
+              state.warmCam.layers.mask = prevLayers;
+              if (renderer.shadowMap) renderer.shadowMap.autoUpdate = prevShadowAuto;
+              if (renderer.xr) renderer.xr.enabled = prevXr;
+              renderer.setRenderTarget(prevTarget);
+              for (let i = restoredVis.length - 1; i >= 0; i--) restoredVis[i][0].visible = restoredVis[i][1];
+            }
+          }
+          const safeCompile = hasParallel ? withSoftTimeout(compilePromise, 10000) : compilePromise;
+          return safeCompile.then(function () {
+            if (!sceneEl.isConnected) return;
+            return warmObjectGpuDrawIncremental(sceneEl, object3D, state);
+          });
+        });
+      });
     }
 
     Object.assign(mirrors, {
@@ -8903,6 +10626,8 @@
     mirrors,
     springBones,
     mtoon,
+    getCachedBuffer: getCachedAvatarBuffer,
+    setCachedBuffer: setCachedAvatarBuffer,
     isMirrorRendering,
     setMirrorRendering,
     registerComponents
