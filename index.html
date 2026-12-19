@@ -1,152 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <link rel="a-worlds" href="/world.json" />
+    <meta charset="utf-8" />
+    <title>Greenhouse</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-<head>
-	<link rel="a-worlds" href="/world.json">
-	<meta charset="utf-8">
-	<title>Greenhouse</title>
-	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="icon" type="image/x-icon" sizes="32x32" href="/favicons/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicons/island.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicons/island-180.png" />
+    <link rel="manifest" href="/favicons/site.webmanifest" />
+    <meta name="theme-color" content="#101c29" />
 
-	<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicons/favicon.ico">
-	<link rel="icon" type="image/svg+xml" sizes="any" href="/favicons/island.svg">
-	<link rel="apple-touch-icon" sizes="180x180" href="/favicons/island-180.png">
-	<link rel="manifest" href="/favicons/site.webmanifest">
-	<meta name="theme-color" content="#101c29">
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <script src="js/aw/controls.js?v=2ba7f9a"></script>
+    <script src="js/aw/avatar.js?v=7b81fe2"></script>
+    <script src="js/aw/graphics.js?v=2487251"></script>
+    <script src="js/aw/menu.js?v=2487251"></script>
+    <script src="js/aw/portals.js?v=2487251"></script>
+    <script src="js/aw/client.js?v=019d111"></script>
+    <script src="js/texture-fix.js"></script>
+    <script src="js/island.js?v=2"></script>
+    <link rel="stylesheet" href="style.css" />
+    <meta name="presence-server" content="https://multiplayer.arteeh.com" />
+    <script src="js/aw/presence.js?v=e23f7be" data-room="greenhouse"></script>
+    <script src="js/aw/sharing.js?v=7b81fe2"></script>
+    <script src="js/aw/shared-portals.js?v=2487251"></script>
+    <script src="js/aw/voice.js?v=ccbc41c"></script>
+    <script src="js/aw/identity.js?v=019d111"></script>
+  </head>
 
-	<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-	<script src="js/aw/controls.js?v=2ba7f9a"></script>
-	<script src="js/aw/avatar.js?v=7b81fe2"></script>
-	<script src="js/aw/graphics.js?v=2487251"></script>
-	<script src="js/aw/menu.js?v=2487251"></script>
-	<script src="js/aw/portals.js?v=2487251"></script>
-	<script src="js/aw/client.js?v=019d111"></script>
-	<script src="js/texture-fix.js"></script>
-	<script src="js/island.js?v=2"></script>
-	<link rel="stylesheet" href="style.css">
-	<meta name="presence-server" content="https://multiplayer.arteeh.com">
-	<script src="js/aw/presence.js?v=e23f7be" data-room="greenhouse"></script>
-	<script src="js/aw/sharing.js?v=7b81fe2"></script>
-	<script src="js/aw/shared-portals.js?v=2487251"></script>
-	<script src="js/aw/voice.js?v=ccbc41c"></script>
-	<script src="js/aw/identity.js?v=019d111"></script>
-</head>
+  <body>
+    <a-scene
+      renderer="antialias: true; highRefreshRate: true; foveationLevel: 1"
+      aw-graphics="quality: auto; toneMapping: none; preserveUnlit: true; envIntensity: 0.72"
+      aw-menu
+      aw-portals
+      aw-shared-portals
+      aw-identity
+      aw-voice
+      aw-sharing
+    >
+      <a-assets>
+        <a-asset-item id="earth" src="assets/Earth.gltf"></a-asset-item>
+        <a-asset-item id="walkable" src="assets/Walkable.glb"></a-asset-item>
+        <a-asset-item id="ccollideonly" src="assets/CCollideOnly.gltf"></a-asset-item>
+        <a-asset-item id="cpebbles" src="assets/CPebbles.gltf"></a-asset-item>
+        <a-asset-item id="cleaves" src="assets/CLeaves.gltf"></a-asset-item>
+        <a-asset-item id="cphysical" src="assets/CPhysical.gltf"></a-asset-item>
+        <a-asset-item id="door" src="assets/Door.gltf"></a-asset-item>
+        <a-asset-item id="bench" src="assets/Bench.gltf"></a-asset-item>
+        <a-asset-item id="chair" src="assets/Chair.gltf"></a-asset-item>
+        <a-asset-item id="cntnrfltng" src="assets/ContainerFloating.gltf"></a-asset-item>
+        <a-asset-item id="lily00" src="assets/Lily00.gltf"></a-asset-item>
+        <a-asset-item id="lily01" src="assets/Lily01.gltf"></a-asset-item>
+        <a-asset-item id="sign" src="assets/Sign.gltf"></a-asset-item>
+        <img id="signimage" src="assets/textures/signimagebg.png" />
+        <img id="sky" src="assets/textures/sky-crabnebula.jpg" />
+      </a-assets>
 
-<body>
-	<a-scene renderer="antialias: true; highRefreshRate: true; foveationLevel: 1" aw-graphics="quality: auto; toneMapping: none; preserveUnlit: true; envIntensity: 0.72" aw-menu aw-portals aw-shared-portals aw-identity aw-voice aw-sharing>
+      <a-sky src="#sky"></a-sky>
 
-		<a-assets>
-			<a-asset-item id="earth"
-						  src="assets/Earth.gltf"></a-asset-item>
-			<a-asset-item id="walkable"
-						  src="assets/Walkable.glb"></a-asset-item>
-			<a-asset-item id="ccollideonly"
-						  src="assets/CCollideOnly.gltf"></a-asset-item>
-			<a-asset-item id="cpebbles"
-						  src="assets/CPebbles.gltf"></a-asset-item>
-			<a-asset-item id="cleaves"
-						  src="assets/CLeaves.gltf"></a-asset-item>
-			<a-asset-item id="cphysical"
-						  src="assets/CPhysical.gltf"></a-asset-item>
-			<a-asset-item id="door"
-						  src="assets/Door.gltf"></a-asset-item>
-			<a-asset-item id="bench"
-						  src="assets/Bench.gltf"></a-asset-item>
-			<a-asset-item id="chair"
-						  src="assets/Chair.gltf"></a-asset-item>
-			<a-asset-item id="cntnrfltng"
-						  src="assets/ContainerFloating.gltf"></a-asset-item>
-			<a-asset-item id="lily00"
-						  src="assets/Lily00.gltf"></a-asset-item>
-			<a-asset-item id="lily01"
-						  src="assets/Lily01.gltf"></a-asset-item>
-			<a-asset-item id="sign"
-						  src="assets/Sign.gltf"></a-asset-item>
-			<img id="signimage"
-				 src="assets/textures/signimagebg.png"></img>
-			<img id="sky"
-				 src="assets/textures/sky-crabnebula.jpg"></img>
-		</a-assets>
+      <a-entity gltf-model="#walkable" visible="false" data-floor></a-entity>
+      <a-entity id="earth" gltf-model="#earth" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="ccollideonly" gltf-model="#ccollideonly" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="cpebbles" gltf-model="#cpebbles" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="cleaves" gltf-model="#cleaves" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="door" gltf-model="#door" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="bench" gltf-model="#bench" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="chair" gltf-model="#chair" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="sign" gltf-model="#sign" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-image
+        id="signimage"
+        src="#signimage"
+        position="9.09 1.1 6.21"
+        rotation="-10 219 5"
+        width="1.2"
+        height="0.5"
+      ></a-image>
 
-		<a-sky src="#sky"></a-sky>
-		
-		<a-entity gltf-model="#walkable" visible="false" data-floor></a-entity>
-		<a-entity id="earth"
-				  gltf-model="#earth"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="ccollideonly"
-				  gltf-model="#ccollideonly"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="cpebbles"
-				  gltf-model="#cpebbles"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="cleaves"
-				  gltf-model="#cleaves"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="door"
-				  gltf-model="#door"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="bench"
-				  gltf-model="#bench"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="chair"
-				  gltf-model="#chair"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="sign"
-				  gltf-model="#sign"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-image id="signimage"
-				 src="#signimage"
-				 position="9.09 1.1 6.21"
-				 rotation="-10 219 5"
-				 width="1.2"
-				 height="0.5"></a-image>
+      <a-entity id="cphysical" gltf-model="#cphysical" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="cntnrfltng" gltf-model="#cntnrfltng" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="lily00" gltf-model="#lily00" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
+      <a-entity id="lily01" gltf-model="#lily01" position="0 0 0" rotation="0 0 0" scale="1 1 1"></a-entity>
 
-		<a-entity id="cphysical"
-				  gltf-model="#cphysical"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="cntnrfltng"
-				  gltf-model="#cntnrfltng"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="lily00"
-				  gltf-model="#lily00"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
-		<a-entity id="lily01"
-				  gltf-model="#lily01"
-				  position="0 0 0"
-				  rotation="0 0 0"
-				  scale="1 1 1"></a-entity>
+      <a-entity id="rig" aw-person position="9 0.25 4" aw-controls aw-avatar>
+        <a-entity
+          id="camera"
+          camera
+          position="0 1.6 0"
+          look-controls="pointerLockEnabled: true; reverseTouchDrag: true; magicWindowTrackingEnabled: false"
+        ></a-entity>
+        <a-entity id="left" laser-controls="hand: left" raycaster="objects: .aw-hit"></a-entity>
+        <a-entity id="right" laser-controls="hand: right" raycaster="objects: .aw-hit"></a-entity>
+      </a-entity>
+    </a-scene>
 
-		<a-entity id="rig" aw-person position="9 0.25 4" aw-controls aw-avatar>
-			<a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: true; reverseTouchDrag: true; magicWindowTrackingEnabled: false"></a-entity>
-			<a-entity id="left" laser-controls="hand: left" raycaster="objects: .aw-hit"></a-entity>
-			<a-entity id="right" laser-controls="hand: right" raycaster="objects: .aw-hit"></a-entity>
-		</a-entity>
-
-	</a-scene>
-
-	<div id="joy" aria-hidden="true"><div id="knob"></div></div>
-</body>
-
+    <div id="joy" aria-hidden="true"><div id="knob"></div></div>
+  </body>
 </html>

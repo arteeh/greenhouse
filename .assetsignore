@@ -12,3 +12,4 @@ CNAME
 README.md
 wrangler.*
 .nojekyll
+bunfig.toml

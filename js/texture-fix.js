@@ -6,6 +6,8 @@
   const get = THREE.Cache.get.bind(THREE.Cache);
   THREE.Cache.get = (key) => {
     const v = get(key);
-    return typeof key === "string" && key.startsWith("image-bitmap:") && v && typeof v.then === "function" ? undefined : v;
+    return typeof key === 'string' && key.startsWith('image-bitmap:') && v && typeof v.then === 'function'
+      ? undefined
+      : v;
   };
 }

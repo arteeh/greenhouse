@@ -12,7 +12,7 @@
   const normalMatrix = new THREE.Matrix3();
 
   function refreshNavMesh(floorEl) {
-    const mesh = floorEl?.getObject3D("mesh");
+    const mesh = floorEl?.getObject3D('mesh');
     if (!mesh) return null;
     mesh.updateWorldMatrix(true, true);
     navMesh = mesh;
@@ -102,18 +102,18 @@
   }
 
   function install() {
-    const scene = document.querySelector("a-scene");
-    const rig = document.querySelector("#rig");
-    const floor = scene?.querySelector("[data-floor]");
+    const scene = document.querySelector('a-scene');
+    const rig = document.querySelector('#rig');
+    const floor = scene?.querySelector('[data-floor]');
     if (!scene || !rig) return;
 
     const hook = () => {
-      const controls = rig.components && rig.components["aw-controls"];
+      const controls = rig.components && rig.components['aw-controls'];
       if (controls) controls.constrain = constrain;
-      const portals = scene.components && scene.components["aw-portals"];
+      const portals = scene.components && scene.components['aw-portals'];
       if (portals) {
         portals.validate = validate;
-        portals.groundHeight = p => navMesh && sampleGround(p.x, p.z, p.y)?.point.y;
+        portals.groundHeight = (p) => navMesh && sampleGround(p.x, p.z, p.y)?.point.y;
       }
     };
 
@@ -125,34 +125,34 @@
     };
 
     if (floor) {
-      if (floor.getObject3D("mesh")) onNavReady();
-      else floor.addEventListener("model-loaded", onNavReady, { once: true });
+      if (floor.getObject3D('mesh')) onNavReady();
+      else floor.addEventListener('model-loaded', onNavReady, { once: true });
     }
 
-    rig.addEventListener("componentinitialized", (e) => {
-      if (e.detail?.name === "aw-controls") hook();
+    rig.addEventListener('componentinitialized', (e) => {
+      if (e.detail?.name === 'aw-controls') hook();
     });
-    scene.addEventListener("componentinitialized", (e) => {
-      if (e.detail?.name === "aw-portals") hook();
+    scene.addEventListener('componentinitialized', (e) => {
+      if (e.detail?.name === 'aw-portals') hook();
     });
     const installObjectiveGraphics = () => {
       const G = window.AWorldsGraphics;
       const ctrl = G && G.getController(scene);
       if (!ctrl) return;
-      const modelEls = scene.querySelectorAll("a-entity[gltf-model]");
+      const modelEls = scene.querySelectorAll('a-entity[gltf-model]');
       for (const el of modelEls) {
         const applyAniso = () => {
-          const obj = el.getObject3D && el.getObject3D("mesh");
+          const obj = el.getObject3D && el.getObject3D('mesh');
           if (obj) ctrl.registerAnisotropy(obj);
         };
-        if (el.getObject3D && el.getObject3D("mesh")) applyAniso();
-        else el.addEventListener("model-loaded", applyAniso, { once: true });
+        if (el.getObject3D && el.getObject3D('mesh')) applyAniso();
+        else el.addEventListener('model-loaded', applyAniso, { once: true });
       }
-      const skyEl = scene.querySelector("a-sky");
-      const skyImg = document.getElementById("sky");
+      const skyEl = scene.querySelector('a-sky');
+      const skyImg = document.getElementById('sky');
       const applySkyEnv = () => {
         if (skyEl) {
-          const skyMesh = skyEl.getObject3D("mesh");
+          const skyMesh = skyEl.getObject3D('mesh');
           if (skyMesh) ctrl.registerAnisotropy(skyMesh);
         }
         if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
@@ -160,18 +160,18 @@
           envTex.colorSpace = THREE.SRGBColorSpace;
           envTex.needsUpdate = true;
           ctrl.setEnvironmentFromTexture(envTex, {
-            groundColor: "#244032",
+            groundColor: '#244032',
             boost: 1.05,
             intensity: 0.72,
             probeIntensity: 0.38,
-            zenith: "#2c4678",
-            horizon: "#4a647a",
-            nadir: "#263f30"
+            zenith: '#2c4678',
+            horizon: '#4a647a',
+            nadir: '#263f30'
           });
         }
       };
       if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) applySkyEnv();
-      else if (skyImg) skyImg.addEventListener("load", applySkyEnv, { once: true });
+      else if (skyImg) skyImg.addEventListener('load', applySkyEnv, { once: true });
     };
 
     const onSceneReady = () => {
@@ -179,11 +179,11 @@
       installObjectiveGraphics();
     };
     if (scene.hasLoaded) onSceneReady();
-    else scene.addEventListener("loaded", onSceneReady, { once: true });
+    else scene.addEventListener('loaded', onSceneReady, { once: true });
   }
 
-  if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", install, { once: true });
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', install, { once: true });
   } else {
     install();
   }
